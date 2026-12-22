@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.2](https://github.com/compliance-framework/plugin-dependabot/compare/v0.10.1...v0.10.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** bump agent to v0.10.0 ([#49](https://github.com/compliance-framework/plugin-dependabot/issues/49)) ([c64520b](https://github.com/compliance-framework/plugin-dependabot/commit/c64520b16309aaae474384a07107866b685f4576))
+* **deps:** update security fixes (gomod) [security] ([#47](https://github.com/compliance-framework/plugin-dependabot/issues/47)) ([46bdeb4](https://github.com/compliance-framework/plugin-dependabot/commit/46bdeb4dcb7bb8794587dd4bf02c519bc321e591))
+
 ## [0.10.1](https://github.com/compliance-framework/plugin-dependabot/compare/v0.10.0...v0.10.1) (2026-12-02)
 
 
