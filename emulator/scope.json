@@ -1,0 +1,87 @@
+{
+  "apiVersion": "harness.ccf.dev/v1alpha1",
+  "kind": "EmulatorScope",
+  "plugin": "plugin-dependabot",
+  "manifest": {
+    "commit": "0000000000000000000000000000000000000000",
+    "sha256": "4d014f35a984e8b126dd251509214240bdee35749ff944955b7462788f843f1d"
+  },
+  "operations": [
+    {
+      "id": "repos/list-for-org",
+      "spec": "rest",
+      "use": "read",
+      "docs": "https://docs.github.com/rest/repos/repos#list-organization-repositories",
+      "pagination": "link-header",
+      "errors": [
+        401,
+        403,
+        404
+      ]
+    },
+    {
+      "id": "repos/check-vulnerability-alerts",
+      "spec": "rest",
+      "use": "read",
+      "docs": "https://docs.github.com/rest/repos/repos#check-if-vulnerability-alerts-are-enabled-for-a-repository",
+      "pagination": "none",
+      "errors": [
+        401,
+        403,
+        404
+      ]
+    },
+    {
+      "id": "dependabot/list-alerts-for-repo",
+      "spec": "rest",
+      "use": "read",
+      "docs": "https://docs.github.com/rest/dependabot/alerts#list-dependabot-alerts-for-a-repository",
+      "pagination": "link-header",
+      "errors": [
+        400,
+        401,
+        403,
+        404,
+        422
+      ]
+    },
+    {
+      "id": "teams/list-members-in-org",
+      "spec": "rest",
+      "use": "read",
+      "docs": "https://docs.github.com/rest/teams/members#list-team-members",
+      "pagination": "link-header",
+      "errors": [
+        401,
+        403,
+        404
+      ]
+    },
+    {
+      "id": "apps/create-installation-access-token",
+      "spec": "rest",
+      "use": "auth",
+      "docs": "https://docs.github.com/rest/apps/apps#create-an-installation-access-token-for-an-app",
+      "pagination": "none",
+      "errors": [
+        401,
+        403,
+        404,
+        422
+      ]
+    }
+  ],
+  "requests": {
+    "tokenExchange": {
+      "github-app": "apps/create-installation-access-token"
+    }
+  },
+  "auth": [
+    "pat",
+    "github-app"
+  ],
+  "faults": [
+    "rate-limit",
+    "server-error"
+  ]
+}

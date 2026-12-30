@@ -1,0 +1,13 @@
+apiVersion: harness.ccf.dev/v1alpha1
+kind: Scenario
+metadata: { name: vulnerabilities-dismissed-by-security-team-skip, description: "The token may not read the team, so nobody can tell who is in it" }
+extends: baseline
+check:
+  id: vulnerabilities_dismissed_by_security_team
+  outcome: skip
+  subject: { repository: app, organization: example-org }
+faults:
+  - { kind: status, op: teams/list-members-in-org, status: 403 }
+state:
+  alert:
+    - { key: example-org/app/1, merge: { state: dismissed, auto_dismissed_at: null, dismissed_at: "2026-01-10T12:00:00Z", dismissed_reason: tolerable_risk, dismissed_by: { login: builder, id: { $id: "user:builder" }, node_id: { $id: "user:builder" }, type: User, site_admin: false, gravatar_id: "", avatar_url: "https://avatars.githubusercontent.com/u/1", html_url: "https://github.com/builder", url: "https://api.github.com/users/builder", followers_url: "https://api.github.com/users/builder/followers", following_url: "https://api.github.com/users/builder/following{/other_user}", gists_url: "https://api.github.com/users/builder/gists{/gist_id}", starred_url: "https://api.github.com/users/builder/starred{/owner}{/repo}", subscriptions_url: "https://api.github.com/users/builder/subscriptions", organizations_url: "https://api.github.com/users/builder/orgs", repos_url: "https://api.github.com/users/builder/repos", events_url: "https://api.github.com/users/builder/events{/privacy}", received_events_url: "https://api.github.com/users/builder/received_events" } } }

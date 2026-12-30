@@ -1,0 +1,20 @@
+apiVersion: harness.ccf.dev/v1alpha1
+kind: Scenario
+metadata: { name: low-vulnerabilities-count-fail, description: "Ten open low alerts" }
+extends: baseline
+check:
+  id: low_vulnerabilities_count
+  outcome: fail
+  subject: { repository: app, organization: example-org }
+state:
+  alert:
+    - { key: example-org/app/1, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/2, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/3, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/4, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/5, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/6, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/7, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/8, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/9, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }
+    - { key: example-org/app/10, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: low } } }

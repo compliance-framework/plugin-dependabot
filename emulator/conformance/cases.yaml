@@ -1,0 +1,22 @@
+apiVersion: harness.ccf.dev/v1alpha1
+kind: ConformanceCases
+operations:
+  repos/list-for-org:
+    params: { org: example-org }
+    expect: { resource: repository, parent: example-org }
+    notFound: { org: no-such-org }
+    paginate: { pageSize: 2, repeat: 5, resource: repository }
+  repos/check-vulnerability-alerts:
+    params: { owner: example-org }
+    answers: { 204: { repo: app }, 404: { repo: quiet } }
+    notFound: [{ owner: no-such-org, repo: app }, { repo: no-such-repo }]
+  dependabot/list-alerts-for-repo:
+    params: { owner: example-org, repo: web }
+    expect: { resource: alert, parent: example-org/web }
+    notFound: [{ owner: no-such-org }, { repo: no-such-repo }]
+    paginate: { pageSize: 2, repeat: 5, resource: alert }
+  teams/list-members-in-org:
+    params: { org: example-org, team_slug: security }
+    expect: { resource: team_member, parent: example-org/security }
+    notFound: [{ org: no-such-org }, { team_slug: no-such-team }]
+    paginate: { pageSize: 2, repeat: 5, resource: team_member }

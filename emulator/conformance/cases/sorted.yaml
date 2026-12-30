@@ -1,0 +1,9 @@
+apiVersion: harness.ccf.dev/v1alpha1
+kind: ConformanceCases
+operations:
+  repos/list-for-org:
+    params: { org: example-org, sort: updated, direction: asc }
+    expect: { resource: repository, parent: example-org }
+  dependabot/list-alerts-for-repo:
+    params: { owner: example-org, repo: web, sort: updated, direction: asc }
+    expect: { resource: alert, parent: example-org/web }

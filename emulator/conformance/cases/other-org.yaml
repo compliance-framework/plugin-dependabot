@@ -1,0 +1,12 @@
+apiVersion: harness.ccf.dev/v1alpha1
+kind: ConformanceCases
+operations:
+  repos/list-for-org:
+    params: { org: other-org }
+    expect: { resource: repository, parent: other-org }
+  dependabot/list-alerts-for-repo:
+    params: { owner: other-org, repo: app }
+    expect: { resource: alert, parent: other-org/app }
+  teams/list-members-in-org:
+    params: { org: other-org, team_slug: security }
+    expect: { resource: team_member, parent: other-org/security }
