@@ -21,6 +21,12 @@ func TestDependabotPlugin_Integration_FetchRepositories(t *testing.T) {
 			AuthConfig:   AuthConfig{Token: os.Getenv("GITHUB_TOKEN")},
 			Organization: policy_manager.Pointer("compliance-framework"),
 		},
+		parsedConfig: &ParsedConfig{
+			Organization:           policy_manager.Pointer("compliance-framework"),
+			SecurityTeamName:       policy_manager.Pointer("security"),
+			MaxAlertsPerRepository: defaultMaxAlertsPerRepository,
+			MaxSecurityTeamMembers: defaultMaxSecurityTeamMembers,
+		},
 		githubClient: newTestGithubClient(t),
 	}
 
@@ -61,6 +67,12 @@ func TestDependabotPlugin_Integration_FetchRepositoryDependabotAlerts(t *testing
 			AuthConfig:   AuthConfig{Token: os.Getenv("GITHUB_TOKEN")},
 			Organization: policy_manager.Pointer("compliance-framework"),
 		},
+		parsedConfig: &ParsedConfig{
+			Organization:           policy_manager.Pointer("compliance-framework"),
+			SecurityTeamName:       policy_manager.Pointer("security"),
+			MaxAlertsPerRepository: defaultMaxAlertsPerRepository,
+			MaxSecurityTeamMembers: defaultMaxSecurityTeamMembers,
+		},
 		githubClient: newTestGithubClient(t),
 	}
 
@@ -69,7 +81,7 @@ func TestDependabotPlugin_Integration_FetchRepositoryDependabotAlerts(t *testing
 		t.Error(err)
 	}
 
-	alerts, err := plugin.FetchRepositoryDependabotAlerts(ctx, repo)
+	alerts, _, err := plugin.FetchRepositoryDependabotAlerts(ctx, repo)
 	if err != nil {
 		t.Error(err)
 	}
@@ -87,10 +99,16 @@ func TestDependabotPlugin_Integration_FetchTeamMembers(t *testing.T) {
 			Organization:     policy_manager.Pointer("compliance-framework"),
 			SecurityTeamName: policy_manager.Pointer("security"),
 		},
+		parsedConfig: &ParsedConfig{
+			Organization:           policy_manager.Pointer("compliance-framework"),
+			SecurityTeamName:       policy_manager.Pointer("security"),
+			MaxAlertsPerRepository: defaultMaxAlertsPerRepository,
+			MaxSecurityTeamMembers: defaultMaxSecurityTeamMembers,
+		},
 		githubClient: newTestGithubClient(t),
 	}
 
-	members, err := plugin.FetchSecurityTeamMembers(ctx)
+	members, _, err := plugin.FetchSecurityTeamMembers(ctx)
 	if err != nil {
 		t.Error(err)
 	}

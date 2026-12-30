@@ -20,8 +20,9 @@ import (
 
 // Evidence is what the plugin sent of one evaluation of the probe policy.
 type Evidence struct {
-	Labels map[string]string
-	Input  json.RawMessage
+	Labels  map[string]string
+	Remarks string
+	Input   json.RawMessage
 }
 
 // Repository is the full name that the labels give.
@@ -78,7 +79,7 @@ func (r *receiver) CreateEvidence(_ context.Context, all []*proto.Evidence) erro
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, e := range all {
-		r.evidence = append(r.evidence, Evidence{Labels: e.GetLabels(), Input: e.GetPolicyEvaluation().GetInput()})
+		r.evidence = append(r.evidence, Evidence{Labels: e.GetLabels(), Remarks: e.GetRemarks(), Input: e.GetPolicyEvaluation().GetInput()})
 	}
 	return nil
 }

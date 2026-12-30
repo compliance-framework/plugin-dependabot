@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	policyManager "github.com/compliance-framework/agent/policy-manager"
@@ -25,6 +26,12 @@ const (
 	OperationalModeGranular OperationalMode = "Granular" // one evidence per alert/CVE
 )
 
+// How much the plugin reads when the config does not say: 10 calls to GitHub for each list.
+const (
+	defaultMaxAlertsPerRepository = 1000
+	defaultMaxSecurityTeamMembers = 1000
+)
+
 type PluginConfig struct {
 	AuthConfig           `mapstructure:",squash"`
 	BaseURL              string          `mapstructure:"base_url"`
@@ -33,6 +40,9 @@ type PluginConfig struct {
 	User                 *string         `mapstructure:"user"`
 	SecurityTeamName     *string         `mapstructure:"security-team-name"`
 	OperationalMode      OperationalMode `mapstructure:"operational-mode"`
+	// Limits on what the plugin reads. Empty stands for the default.
+	MaxAlertsPerRepository string `mapstructure:"max_alerts_per_repository"`
+	MaxSecurityTeamMembers string `mapstructure:"max_security_team_members"`
 }
 type ParsedConfig struct {
 	Auth                 AuthConfig
@@ -41,6 +51,9 @@ type ParsedConfig struct {
 	User                 *string         `mapstructure:"user"`
 	SecurityTeamName     *string         `mapstructure:"security-team-name"`
 	OperationalMode      OperationalMode `mapstructure:"operational-mode"`
+
+	MaxAlertsPerRepository int
+	MaxSecurityTeamMembers int
 }
 type DependabotPlugin struct {
 	logger hclog.Logger
@@ -136,6 +149,19 @@ func (l *DependabotPlugin) ParseConfig() {
 	)
 }
 
+// parseLimit reads a setting that limits how much the plugin reads.
+func parseLimit(name, raw string, byDefault int) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return byDefault, nil
+	}
+	limit, err := strconv.Atoi(raw)
+	if err != nil || limit < 1 {
+		return 0, fmt.Errorf("%s must be a whole number of at least 1, not %q", name, raw)
+	}
+	return limit, nil
+}
+
 // parseBaseURL checks the base_url setting, the address of GitHub's REST API. An empty one stands for
 // api.github.com. The result ends with a slash, as go-github needs it.
 func parseBaseURL(raw string) (string, error) {
@@ -170,6 +196,13 @@ func (l *DependabotPlugin) Configure(req *proto.ConfigureRequest) (*proto.Config
 
 	l.ParseConfig()
 	if err := l.parsedConfig.Auth.validateAuth(); err != nil {
+		return nil, err
+	}
+	var err error
+	if l.parsedConfig.MaxAlertsPerRepository, err = parseLimit("max_alerts_per_repository", l.config.MaxAlertsPerRepository, defaultMaxAlertsPerRepository); err != nil {
+		return nil, err
+	}
+	if l.parsedConfig.MaxSecurityTeamMembers, err = parseLimit("max_security_team_members", l.config.MaxSecurityTeamMembers, defaultMaxSecurityTeamMembers); err != nil {
 		return nil, err
 	}
 	baseURL, err := parseBaseURL(l.config.BaseURL)
@@ -231,9 +264,10 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 	repochan, errchan := l.FetchRepositories(ctx)
 	l.logger.Debug("Fetching repositories from Github API")
 	var securityTeamMembers []*github.User
+	teamCut := false
 	if l.parsedConfig.SecurityTeamName != nil && *l.parsedConfig.SecurityTeamName != "" {
 		var err error
-		securityTeamMembers, err = l.FetchSecurityTeamMembers(ctx)
+		securityTeamMembers, teamCut, err = l.FetchSecurityTeamMembers(ctx)
 		if err != nil {
 			l.logger.Error("Failed to fetch security team members from Github API", "error", err)
 			return &proto.EvalResponse{
@@ -243,14 +277,19 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 	}
 
 	done := false
-	// Track permission issues during alert collection
-	reposAlertsPermissionDenied := make([]string, 0)
+	read := 0
+	// The repositories that GitHub does not let the plugin read, each with the reason
+	var refused []error
 
 	for !done {
 		select {
 		case err, ok := <-errchan:
 			if !ok {
 				done = true
+				continue
+			}
+			if errors.Is(err, errDependabotAlertsPermissionDenied) {
+				refused = append(refused, err)
 				continue
 			}
 			l.logger.Debug("Error fetching repositories from Github API", "error", err)
@@ -263,11 +302,11 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 				continue
 			}
 			l.logger.Debug("Fetching repository dependabot alerts from Github API", "repo", repo.GetFullName())
-			alerts, err := l.FetchRepositoryDependabotAlerts(ctx, repo)
+			alerts, alertsCut, err := l.FetchRepositoryDependabotAlerts(ctx, repo)
 			if err != nil {
 				if errors.Is(err, errDependabotAlertsPermissionDenied) {
 					l.logger.Warn("Skipping repository due to insufficient permissions for alerts fetch", "repo", repo.GetFullName(), "error", err)
-					reposAlertsPermissionDenied = append(reposAlertsPermissionDenied, repo.GetFullName())
+					refused = append(refused, err)
 					continue
 				}
 				l.logger.Error("Failed to fetch repository dependabot alerts from Github API", "repo", repo.GetFullName(), "error", err)
@@ -275,6 +314,9 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 					Status: proto.ExecutionStatus_FAILURE,
 				}, err
 			}
+
+			read++
+			remarks := l.limitRemarks(repo, alertsCut, teamCut)
 
 			l.logger.Debug("Eval: dispatching repo",
 				"repo", repo.GetFullName(),
@@ -285,20 +327,25 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 			switch l.parsedConfig.OperationalMode {
 			case OperationalModeGranular:
 				l.logger.Debug("Eval: using granular path", "repo", repo.GetFullName())
-				if err := l.evalForGranular(ctx, repo, alerts, req, apiHelper); err != nil {
+				if err := l.evalForGranular(ctx, repo, alerts, remarks, req, apiHelper); err != nil {
 					return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, err
 				}
 			default:
 				l.logger.Debug("Eval: using bundle path", "repo", repo.GetFullName())
-				if err := l.evalForBundle(ctx, repo, alerts, securityTeamMembers, req, apiHelper); err != nil {
+				if err := l.evalForBundle(ctx, repo, alerts, securityTeamMembers, remarks, req, apiHelper); err != nil {
 					return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, err
 				}
 			}
 		}
 	}
 
-	if len(reposAlertsPermissionDenied) > 0 {
-		l.logger.Info("Repositories skipped due to insufficient permissions (alerts)", "count", len(reposAlertsPermissionDenied), "repos", reposAlertsPermissionDenied)
+	if len(refused) > 0 {
+		l.logger.Warn("Repositories skipped due to insufficient permissions", "count", len(refused), "read", read, "errors", errors.Join(refused...))
+		// Without any evidence, a success would hide that the credential does not work.
+		if read == 0 {
+			err := fmt.Errorf("no repository could be read, and GitHub refused %d; the credential needs read access to Dependabot alerts and Administration: %w", len(refused), refused[0])
+			return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, err
+		}
 	}
 
 	return &proto.EvalResponse{
@@ -306,7 +353,39 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 	}, nil
 }
 
-func (l *DependabotPlugin) evalForGranular(ctx context.Context, repo *github.Repository, alerts []*github.DependabotAlert, req *proto.EvalRequest, apiHelper runner.ApiHelper) error {
+// limitRemarks says what the plugin did not read of a repository because of a limit in its config. The evidence carries
+// it, since a policy may pass or fail only because of what is missing.
+func (l *DependabotPlugin) limitRemarks(repo *github.Repository, alertsCut, teamCut bool) []string {
+	var remarks []string
+	if alertsCut {
+		remarks = append(remarks, fmt.Sprintf("Incomplete: only the newest %d Dependabot alerts of the repository were read. Raise max_alerts_per_repository in the config of the plugin to read more.", l.parsedConfig.MaxAlertsPerRepository))
+	}
+	if teamCut && l.parsedConfig.OperationalMode != OperationalModeGranular {
+		remarks = append(remarks, fmt.Sprintf("Incomplete: only %d members of the security team were read. Raise max_security_team_members in the config of the plugin to read more.", l.parsedConfig.MaxSecurityTeamMembers))
+	}
+	if len(remarks) > 0 {
+		l.logger.Warn("A limit left something unread", "repo", repo.GetFullName(), "remarks", remarks)
+	}
+	return remarks
+}
+
+func appendRemarks(evidences []*proto.Evidence, remarks []string) {
+	if len(remarks) == 0 {
+		return
+	}
+	for _, evidence := range evidences {
+		if evidence == nil {
+			continue
+		}
+		all := remarks
+		if evidence.GetRemarks() != "" {
+			all = append([]string{evidence.GetRemarks()}, remarks...)
+		}
+		evidence.Remarks = policyManager.Pointer(strings.Join(all, "\n\n"))
+	}
+}
+
+func (l *DependabotPlugin) evalForGranular(ctx context.Context, repo *github.Repository, alerts []*github.DependabotAlert, remarks []string, req *proto.EvalRequest, apiHelper runner.ApiHelper) error {
 	l.logger.Debug("evalForGranular: starting", "repo", repo.GetFullName(), "alert_count", len(alerts), "policy_paths", req.GetPolicyPaths())
 	if len(req.GetPolicyPaths()) == 0 {
 		l.logger.Debug("evalForGranular: skipping repo because no policy paths were configured", "repo", repo.GetFullName())
@@ -323,6 +402,7 @@ func (l *DependabotPlugin) evalForGranular(ctx context.Context, repo *github.Rep
 			return err
 		}
 		l.logger.Debug("evalForGranular: evidence produced", "cve_id", cveID, "count", len(alertEvidences))
+		appendRemarks(alertEvidences, remarks)
 		totalEvidence += len(alertEvidences)
 		if len(alertEvidences) == 0 {
 			l.logger.Debug("evalForGranular: skipping evidence submission because policy evaluation produced no evidence", "cve_id", cveID, "repo", repo.GetFullName())
@@ -338,7 +418,7 @@ func (l *DependabotPlugin) evalForGranular(ctx context.Context, repo *github.Rep
 	return nil
 }
 
-func (l *DependabotPlugin) evalForBundle(ctx context.Context, repo *github.Repository, alerts []*github.DependabotAlert, securityTeamMembers []*github.User, req *proto.EvalRequest, apiHelper runner.ApiHelper) error {
+func (l *DependabotPlugin) evalForBundle(ctx context.Context, repo *github.Repository, alerts []*github.DependabotAlert, securityTeamMembers []*github.User, remarks []string, req *proto.EvalRequest, apiHelper runner.ApiHelper) error {
 	l.logger.Debug("evalForBundle: starting", "repo", repo.GetFullName(), "alert_count", len(alerts), "policy_paths", req.GetPolicyPaths())
 	data := &DependabotData{
 		Alerts: alerts,
@@ -352,6 +432,7 @@ func (l *DependabotPlugin) evalForBundle(ctx context.Context, repo *github.Repos
 		l.logger.Error("Failed to evaluate policies", "repo", repo.GetFullName(), "error", err)
 		return err
 	}
+	appendRemarks(evidences, remarks)
 	l.logger.Debug("evalForBundle: evidence produced", "repo", repo.GetFullName(), "count", len(evidences))
 
 	if err = apiHelper.CreateEvidence(ctx, evidences); err != nil {
@@ -362,52 +443,65 @@ func (l *DependabotPlugin) evalForBundle(ctx context.Context, repo *github.Repos
 	return nil
 }
 
-func (l *DependabotPlugin) FetchSecurityTeamMembers(ctx context.Context) ([]*github.User, error) {
-	opts := &github.TeamListTeamMembersOptions{ListOptions: github.ListOptions{PerPage: 100}}
+// FetchSecurityTeamMembers gives the members of the security team, and whether the limit left some out.
+func (l *DependabotPlugin) FetchSecurityTeamMembers(ctx context.Context) ([]*github.User, bool, error) {
+	limit := l.parsedConfig.MaxSecurityTeamMembers
+	opts := &github.TeamListTeamMembersOptions{ListOptions: github.ListOptions{PerPage: min(100, limit)}}
 	allMembers := make([]*github.User, 0)
 	for {
 		members, resp, err := l.githubClient.Teams.ListTeamMembersBySlug(ctx, *l.parsedConfig.Organization, *l.parsedConfig.SecurityTeamName, opts)
 		if err != nil {
 			if isPermissionError(err) {
-				return nil, nil
+				return nil, false, nil
 			}
-			return nil, err
+			return nil, false, err
 		}
 		allMembers = append(allMembers, members...)
-		if resp.NextPage == 0 {
-			return allMembers, nil
+		more := resp.NextPage != 0
+		if len(allMembers) > limit || (more && len(allMembers) == limit) {
+			return allMembers[:limit], true, nil
+		}
+		if !more {
+			return allMembers, false, nil
 		}
 		opts.Page = resp.NextPage
 	}
 }
 
-func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, repo *github.Repository) ([]*github.DependabotAlert, error) {
+// FetchRepositoryDependabotAlerts gives the newest alerts of a repository, and whether the limit left older ones out.
+func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, repo *github.Repository) ([]*github.DependabotAlert, bool, error) {
+	limit := l.parsedConfig.MaxAlertsPerRepository
 	stateFilter := dependabotAlertStateFilter()
 	opts := &github.ListAlertsOptions{
 		State: &stateFilter,
 		ListCursorOptions: github.ListCursorOptions{
-			PerPage: 100,
+			PerPage: min(100, limit),
 		},
 	}
 
 	allAlerts := make([]*github.DependabotAlert, 0)
+	cut := false
 	for {
 		alerts, resp, err := l.githubClient.Dependabot.ListRepoAlerts(ctx, repo.GetOwner().GetLogin(), repo.GetName(), opts)
 		if isPermissionError(err) {
-			return nil, fmt.Errorf("%w: %s: %v", errDependabotAlertsPermissionDenied, repo.GetFullName(), err)
+			return nil, false, fmt.Errorf("%w: %s: %w", errDependabotAlertsPermissionDenied, repo.GetFullName(), err)
 		}
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 
 		allAlerts = append(allAlerts, alerts...)
-		if !advanceDependabotAlertsPage(opts, resp) {
+		more := advanceDependabotAlertsPage(opts, resp)
+		if len(allAlerts) > limit || (more && len(allAlerts) == limit) {
+			allAlerts, cut = allAlerts[:limit], true
+		}
+		if cut || !more {
 			break
 		}
 	}
 
-	l.logger.Debug("Fetched repository dependabot alerts from GitHub API", "repo", repo.GetFullName(), "state", stateFilter, "count", len(allAlerts))
-	return allAlerts, nil
+	l.logger.Debug("Fetched repository dependabot alerts from GitHub API", "repo", repo.GetFullName(), "state", stateFilter, "count", len(allAlerts), "cut", cut)
+	return allAlerts, cut, nil
 }
 
 func dependabotAlertStateFilter() string {
@@ -449,6 +543,8 @@ func advanceDependabotAlertsPage(opts *github.ListAlertsOptions, resp *github.Re
 	return false
 }
 
+// FetchRepositories gives the repositories with alerts turned on. A repository that GitHub refuses comes as an
+// errDependabotAlertsPermissionDenied, after which the others follow. Any other error is the last thing it gives.
 func (l *DependabotPlugin) FetchRepositories(ctx context.Context) (<-chan *github.Repository, <-chan error) {
 	repositories := make(chan *github.Repository)
 	errs := make(chan error)
@@ -481,11 +577,17 @@ func (l *DependabotPlugin) FetchRepositories(ctx context.Context) (<-chan *githu
 					continue
 				}
 
+				if l.parsedConfig.IncludedRepositories != nil && !slices.Contains(l.parsedConfig.IncludedRepositories, repo.GetFullName()) {
+					l.logger.Debug("Skipping repository due to not being explicitly included in config", "repo", repo.GetFullName())
+					continue
+				}
+
 				alertsEnabled, _, err := l.githubClient.Repositories.GetVulnerabilityAlerts(ctx, repo.GetOwner().GetLogin(), repo.GetName())
 				if err != nil {
 					if isPermissionError(err) {
 						l.logger.Warn("Skipping repository due to insufficient permissions for vulnerability alerts check", "repo", repo.GetFullName(), "error", err)
 						noPermissionRepos = append(noPermissionRepos, repo.GetFullName())
+						errs <- fmt.Errorf("%w: %s: %w", errDependabotAlertsPermissionDenied, repo.GetFullName(), err)
 						continue
 					}
 					l.logger.Error("Failed while fetching vulnerability alerts from Github API", "repo", repo.GetFullName(), "error", err)
@@ -494,12 +596,6 @@ func (l *DependabotPlugin) FetchRepositories(ctx context.Context) (<-chan *githu
 					break
 				}
 				if alertsEnabled {
-					if l.parsedConfig.IncludedRepositories != nil {
-						if !slices.Contains(l.parsedConfig.IncludedRepositories, repo.GetFullName()) {
-							l.logger.Debug("Skipping repository due to not being explicitly included in config", "repo", repo.GetFullName())
-							continue
-						}
-					}
 					repositories <- repo
 					emittedRepos = append(emittedRepos, repo.GetFullName())
 				}

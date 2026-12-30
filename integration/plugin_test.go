@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/compliance-framework/ccf-plugin-harness/contract"
@@ -105,6 +106,11 @@ func TestReadsEveryPage(t *testing.T) {
 	if len(repos) != 44 {
 		t.Errorf("%d repositories, want 44", len(repos))
 	}
+	for _, e := range evidence {
+		if e.Remarks != "" {
+			t.Errorf("%s: remarks %q, though everything was read", e.Repository(), e.Remarks)
+		}
+	}
 	app := repos["example-org/app"]
 	if len(app.Alerts) != 131 {
 		t.Errorf("%d alerts, want 131", len(app.Alerts))
@@ -114,6 +120,54 @@ func TestReadsEveryPage(t *testing.T) {
 	}
 	if len(app.SecurityTeamMembers) != 114 {
 		t.Errorf("%d members of the security team, want 114", len(app.SecurityTeamMembers))
+	}
+}
+
+// A limit in the config leaves the rest unread, and the evidence says so. Just as much as there is, is not cut.
+func TestLimits(t *testing.T) {
+	for name, test := range map[string]struct {
+		alerts, members         string
+		wantAlerts, wantMembers int
+		remarks                 []string
+	}{
+		"below one page":  {alerts: "50", members: "20", wantAlerts: 50, wantMembers: 20, remarks: []string{"max_alerts_per_repository", "max_security_team_members"}},
+		"a full page":     {alerts: "100", members: "100", wantAlerts: 100, wantMembers: 100, remarks: []string{"max_alerts_per_repository", "max_security_team_members"}},
+		"on a later page": {alerts: "130", members: "113", wantAlerts: 130, wantMembers: 113, remarks: []string{"max_alerts_per_repository", "max_security_team_members"}},
+		"all there is":    {alerts: "131", members: "114", wantAlerts: 131, wantMembers: 114},
+		"only the alerts": {alerts: "1", wantAlerts: 1, wantMembers: 114, remarks: []string{"max_alerts_per_repository"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, config := start(t, kittest.Scenario("many"))
+			config["included-repositories"] = "example-org/app"
+			config["max_alerts_per_repository"] = test.alerts
+			config["max_security_team_members"] = test.members
+			evidence, err := plugin.Collect(t, config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(evidence) != 1 {
+				t.Fatalf("%d evaluations, want 1", len(evidence))
+			}
+			app := bundled(t, evidence)["example-org/app"]
+			if len(app.Alerts) != test.wantAlerts || len(app.SecurityTeamMembers) != test.wantMembers {
+				t.Errorf("%d alerts and %d members, want %d and %d", len(app.Alerts), len(app.SecurityTeamMembers), test.wantAlerts, test.wantMembers)
+			}
+			for _, setting := range []string{"max_alerts_per_repository", "max_security_team_members"} {
+				if got, want := strings.Contains(evidence[0].Remarks, setting), slices.Contains(test.remarks, setting); got != want {
+					t.Errorf("remarks %q: naming %s is %t, want %t", evidence[0].Remarks, setting, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestRefusesALimitThatIsNotANumber(t *testing.T) {
+	for _, setting := range []string{"max_alerts_per_repository", "max_security_team_members"} {
+		_, config := start(t)
+		config[setting] = "0"
+		if _, err := plugin.Collect(t, config); err == nil || !strings.Contains(err.Error(), setting) {
+			t.Errorf("%s: 0 gave %v", setting, err)
+		}
 	}
 }
 
@@ -162,6 +216,32 @@ func TestGoesOnWithoutARepositoryItMayNotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "repositories", slices.Collect(maps.Keys(bundled(t, evidence))), []string{"example-org/web", "example-org/lib-1", "example-org/lib-2"})
+}
+
+func TestFailsWhenEveryRepositoryIsRefused(t *testing.T) {
+	for _, op := range []string{"repos/check-vulnerability-alerts", "dependabot/list-alerts-for-repo"} {
+		t.Run(op, func(t *testing.T) {
+			env, config := start(t)
+			env.Faults(contract.Fault{Kind: "status", Op: op, Status: http.StatusForbidden})
+			evidence, err := plugin.Collect(t, config)
+			if err == nil || !strings.Contains(err.Error(), "no repository could be read") {
+				t.Errorf("got the error %v", err)
+			}
+			if len(evidence) != 0 {
+				t.Errorf("%d evaluations, want none", len(evidence))
+			}
+		})
+	}
+}
+
+// A repository that the config leaves out does not count as one that was refused.
+func TestARefusedRepositoryThatIsNotIncluded(t *testing.T) {
+	env, config := start(t)
+	config["included-repositories"] = "example-org/quiet"
+	env.Faults(contract.Fault{Kind: "status", Op: "repos/check-vulnerability-alerts", Status: http.StatusForbidden, Where: map[string]any{"repo": "app"}})
+	if _, err := plugin.Collect(t, config); err != nil {
+		t.Error(err)
+	}
 }
 
 func TestFailsWhenGitHubFails(t *testing.T) {
