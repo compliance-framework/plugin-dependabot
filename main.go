@@ -265,10 +265,17 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 	l.logger.Debug("Fetching repositories from Github API")
 	var securityTeamMembers []*github.User
 	teamCut := false
-	if l.parsedConfig.SecurityTeamName != nil && *l.parsedConfig.SecurityTeamName != "" {
+	// Set when GitHub does not let the plugin read the security team. The policies that need no team still get their data.
+	var teamRefused error
+	// The granular policies get single alerts, without the team.
+	needsTeam := l.parsedConfig.OperationalMode != OperationalModeGranular
+	if needsTeam && l.parsedConfig.SecurityTeamName != nil && *l.parsedConfig.SecurityTeamName != "" {
 		var err error
 		securityTeamMembers, teamCut, err = l.FetchSecurityTeamMembers(ctx)
-		if err != nil {
+		if isPermissionError(err) {
+			teamRefused = fmt.Errorf("the members of the security team %s could not be read, so no dismissal was checked against it; the team has to exist, and the credential needs read access to the members of the organization: %w", *l.parsedConfig.SecurityTeamName, err)
+			l.logger.Warn("Continuing without the security team", "error", teamRefused)
+		} else if err != nil {
 			l.logger.Error("Failed to fetch security team members from Github API", "error", err)
 			return &proto.EvalResponse{
 				Status: proto.ExecutionStatus_FAILURE,
@@ -344,8 +351,13 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 		// Without any evidence, a success would hide that the credential does not work.
 		if read == 0 {
 			err := fmt.Errorf("no repository could be read, and GitHub refused %d; the credential needs read access to Dependabot alerts and Administration: %w", len(refused), refused[0])
-			return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, err
+			return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, errors.Join(err, teamRefused)
 		}
+	}
+
+	// A policy that skips sends no evidence, so without this error nobody would see why.
+	if teamRefused != nil {
+		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, teamRefused
 	}
 
 	return &proto.EvalResponse{
@@ -451,9 +463,6 @@ func (l *DependabotPlugin) FetchSecurityTeamMembers(ctx context.Context) ([]*git
 	for {
 		members, resp, err := l.githubClient.Teams.ListTeamMembersBySlug(ctx, *l.parsedConfig.Organization, *l.parsedConfig.SecurityTeamName, opts)
 		if err != nil {
-			if isPermissionError(err) {
-				return nil, false, nil
-			}
 			return nil, false, err
 		}
 		allMembers = append(allMembers, members...)

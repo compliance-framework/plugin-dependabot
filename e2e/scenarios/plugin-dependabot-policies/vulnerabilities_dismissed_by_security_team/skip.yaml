@@ -5,6 +5,7 @@ extends: baseline
 check:
   id: vulnerabilities_dismissed_by_security_team
   outcome: skip
+  agent: fails
   subject: { repository: app, organization: example-org }
 faults:
   - { kind: status, op: teams/list-members-in-org, status: 403 }
