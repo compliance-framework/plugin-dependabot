@@ -56,7 +56,8 @@ jobs:
         run: |
           go -C emulator tool harness spec verify --dir .
           go -C emulator tool harness scope check --dir .
-          go -C emulator tool harness scenario check --contract . ../e2e/scenarios/*/*/*.yaml
+          cd emulator # the shell looks for the files from here, which go -C does not change
+          go tool harness scenario check --contract . ../e2e/scenarios/*/*/*.yaml
       - name: Emulator tests
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |

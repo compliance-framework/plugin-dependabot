@@ -31,10 +31,14 @@ func (e Evidence) Repository() string { return e.Labels["organization"] + "/" + 
 // error.
 func Collect(t testing.TB, config map[string]string) ([]Evidence, error) {
 	t.Helper()
+	path, err := Build()
+	if err != nil {
+		t.Fatal(err)
+	}
 	client := goplugin.NewClient(&goplugin.ClientConfig{
 		HandshakeConfig:  runner.HandshakeConfig,
 		Plugins:          runner.PluginMap,
-		Cmd:              exec.Command(build(t)),
+		Cmd:              exec.Command(path),
 		Logger:           hclog.New(&hclog.LoggerOptions{Level: hclog.Warn, Output: t.Output()}),
 		AllowedProtocols: []goplugin.Protocol{goplugin.ProtocolGRPC},
 	})
@@ -87,31 +91,20 @@ func (r *receiver) UpsertSubjectTemplates(context.Context, []*proto.SubjectTempl
 	return nil
 }
 
-var program struct {
-	once sync.Once
-	path string
-	err  error
-}
-
-// build builds the plugin of this checkout, once for each test program. The system removes the temporary folder.
-func build(t testing.TB) string {
-	t.Helper()
-	program.once.Do(func() {
-		dir, err := os.MkdirTemp("", "plugin-dependabot")
-		if err != nil {
-			program.err = err
-			return
-		}
-		program.path = filepath.Join(dir, "plugin")
-		if out, err := exec.Command("go", "build", "-C", root(), "-o", program.path, ".").CombinedOutput(); err != nil {
-			program.err = fmt.Errorf("go build: %w\n%s", err, out)
-		}
-	})
-	if program.err != nil {
-		t.Fatal(program.err)
+// Build builds the plugin of this checkout, once for each test program, and gives its path. The system removes the
+// temporary folder. A test program calls it in TestMain: a build can download modules, which the proxy of kittest
+// refuses.
+var Build = sync.OnceValues(func() (string, error) {
+	dir, err := os.MkdirTemp("", "plugin-dependabot")
+	if err != nil {
+		return "", err
 	}
-	return program.path
-}
+	path := filepath.Join(dir, "plugin")
+	if out, err := exec.Command("go", "build", "-C", root(), "-o", path, ".").CombinedOutput(); err != nil {
+		return "", fmt.Errorf("go build: %w\n%s", err, out)
+	}
+	return path, nil
+})
 
 // root is the folder of the repo.
 func root() string {

@@ -3,8 +3,10 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"testing"
@@ -15,6 +17,14 @@ import (
 	emulator "github.com/compliance-framework/plugin-dependabot/emulator"
 	"github.com/compliance-framework/plugin-dependabot/integration/plugin"
 )
+
+func TestMain(m *testing.M) {
+	if _, err := plugin.Build(); err != nil { // before kittest sets its proxy
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
 
 // input is what the policies get of a repository.
 type input struct {

@@ -362,7 +362,7 @@ func (s *DependabotPluginSuite) TestAdvanceDependabotAlertsPage_UsesAfter() {
 	hasNext := advanceDependabotAlertsPage(opts, &github.Response{After: "after-2"})
 
 	require.True(s.T(), hasNext)
-	assert.Equal(s.T(), "after-2", opts.ListCursorOptions.After)
+	assert.Equal(s.T(), "after-2", opts.After)
 }
 
 func (s *DependabotPluginSuite) TestAdvanceDependabotAlertsPage_UsesCursor() {
