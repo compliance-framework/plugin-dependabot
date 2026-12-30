@@ -25,8 +25,121 @@ jobs:
     permissions:
       contents: read
 
+  # The plugin against its emulator of GitHub's API, judged by the CCF plugin harness (README, Emulator).
+  emulator:
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.state == 'closed') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: setup
+        with:
+          go-version-file: emulator/go.mod
+          cache-dependency-path: "**/go.sum"
+      # Each check runs even when an earlier one failed, so one run reports all of them.
+      - name: go mod tidy
+        run: |
+          go -C emulator mod tidy
+          go -C integration mod tidy
+          if [ -n "$(git status --porcelain -- '*go.mod' '*go.sum')" ]; then
+            echo "::error::a go.mod or go.sum is not tidy (run go mod tidy in emulator/ and integration/):"
+            git diff -- '*go.mod' '*go.sum'
+            exit 1
+          fi
+      - name: Contract files
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          go -C emulator tool harness spec verify --dir .
+          go -C emulator tool harness scope check --dir .
+          cd emulator # the shell looks for the files from here, which go -C does not change
+          go tool harness scenario check --contract . ../e2e/scenarios/*/*/*.yaml
+      - name: Emulator tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          go -C emulator vet ./...
+          go -C emulator test ./...
+      - name: Conformance
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: go -C emulator tool harness conformance run --dir . --out "$RUNNER_TEMP/reports/conformance"
+      - name: Integration tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          go -C integration vet ./...
+          go -C integration test -count=1 ./...
+      - name: Collect everything
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          OUT: ${{ runner.temp }}/reports/collect
+        run: e2e/check.sh collect
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: emulator-reports
+          path: ${{ runner.temp }}/reports
+          retention-days: 14
+
+  # The policies on the default branch of each policy repo, with this plugin and the real agent.
+  policies:
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.state == 'closed') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { run: bundled, repo: plugin-dependabot-policies }
+          - { run: granular, repo: plugin-dependabot-granular-policies }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: compliance-framework/${{ matrix.repo }}
+          path: policies/${{ matrix.repo }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      # The agent has the version of its library in go.mod. harness and harness-policy have to be of one release, the
+      # one that the emulator pins, and go install cannot fetch harness-policy.
+      - name: Get the agent and the harness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin" "$RUNNER_TEMP/harness"
+          GOBIN="$bin" go install "github.com/compliance-framework/agent@$(go list -m -f '{{.Version}}' github.com/compliance-framework/agent)"
+          version="$(go -C emulator list -m -f '{{.Version}}' github.com/compliance-framework/ccf-plugin-harness)"
+          cd "$RUNNER_TEMP/harness"
+          archive="ccf-plugin-harness_${version#v}_linux_amd64.tar.gz"
+          gh release download "$version" --repo compliance-framework/ccf-plugin-harness --pattern "$archive" --pattern '*_checksums.txt'
+          sha256sum --check --ignore-missing --strict ./*_checksums.txt
+          tar -xzf "$archive" -C "$bin" harness harness-policy
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Check the policies
+        env:
+          OUT: ${{ runner.temp }}/reports
+          RUN: ${{ matrix.run }}
+          REPO: ${{ matrix.repo }}
+        run: e2e/check.sh policies "$RUN" "policies/$REPO"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: policy-reports-${{ matrix.run }}
+          path: ${{ runner.temp }}/reports
+          retention-days: 14
+
   notify:
-    needs: [ci, release-checks]
+    needs: [ci, emulator, policies, release-checks]
     if: always()
     uses: compliance-framework/workflows/.github/workflows/notify-failure.yml@a7d631a9ed7e52407825e03904b15ec6715c95dc # v1.10.0
     with:

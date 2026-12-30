@@ -1,0 +1,14 @@
+apiVersion: harness.ccf.dev/v1alpha1
+kind: Scenario
+metadata: { name: medium-vulnerabilities-count-pass, description: "Four open medium alerts, one fewer than the limit" }
+extends: baseline
+check:
+  id: medium_vulnerabilities_count
+  outcome: pass
+  subject: { repository: app, organization: example-org }
+state:
+  alert:
+    - { key: example-org/app/1, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: medium } } }
+    - { key: example-org/app/2, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: medium } } }
+    - { key: example-org/app/3, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: medium } } }
+    - { key: example-org/app/4, merge: { state: open, auto_dismissed_at: null, security_vulnerability: { severity: medium } } }

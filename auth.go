@@ -59,8 +59,9 @@ func (c *AuthConfig) hasAppCredentials() bool {
 }
 
 // httpClient returns an HTTP client that authenticates every request to GitHub, or nil (the
-// default, unauthenticated client) when no credentials are configured.
-func (c *AuthConfig) httpClient(ctx context.Context) (*http.Client, error) {
+// default, unauthenticated client) when no credentials are configured. A GitHub App gets its
+// installation tokens from baseURL, or from api.github.com when that is empty.
+func (c *AuthConfig) httpClient(ctx context.Context, baseURL string) (*http.Client, error) {
 	if c.Token != "" {
 		return oauth2.NewClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: c.Token})), nil
 	}
@@ -83,6 +84,9 @@ func (c *AuthConfig) httpClient(ctx context.Context) (*http.Client, error) {
 	transport, err := ghinstallation.New(http.DefaultTransport, appID, installationID, key)
 	if err != nil {
 		return nil, fmt.Errorf("creating GitHub App installation transport: %w", err)
+	}
+	if baseURL != "" {
+		transport.BaseURL = strings.TrimSuffix(baseURL, "/")
 	}
 	return &http.Client{Transport: transport}, nil
 }

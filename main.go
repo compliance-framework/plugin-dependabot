@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -26,6 +27,7 @@ const (
 
 type PluginConfig struct {
 	AuthConfig           `mapstructure:",squash"`
+	BaseURL              string          `mapstructure:"base_url"`
 	Organization         *string         `mapstructure:"organization"`
 	IncludedRepositories *string         `mapstructure:"included-repositories"`
 	User                 *string         `mapstructure:"user"`
@@ -134,6 +136,19 @@ func (l *DependabotPlugin) ParseConfig() {
 	)
 }
 
+// parseBaseURL checks the base_url setting, the address of GitHub's REST API. An empty one stands for
+// api.github.com. The result ends with a slash, as go-github needs it.
+func parseBaseURL(raw string) (string, error) {
+	if raw == "" {
+		return "", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", errors.New("base_url must be an address such as https://github.example.com/api/v3/")
+	}
+	return strings.TrimSuffix(raw, "/") + "/", nil
+}
+
 func (l *DependabotPlugin) Configure(req *proto.ConfigureRequest) (*proto.ConfigureResponse, error) {
 	config := &PluginConfig{}
 	if err := mapstructure.Decode(req.GetConfig(), config); err != nil {
@@ -157,13 +172,20 @@ func (l *DependabotPlugin) Configure(req *proto.ConfigureRequest) (*proto.Config
 	if err := l.parsedConfig.Auth.validateAuth(); err != nil {
 		return nil, err
 	}
-	httpClient, err := l.parsedConfig.Auth.httpClient(context.Background())
+	baseURL, err := parseBaseURL(l.config.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	httpClient, err := l.parsedConfig.Auth.httpClient(context.Background(), baseURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create github http client: %w", err)
 	}
 	var opts []github.ClientOptionsFunc
 	if httpClient != nil {
 		opts = append(opts, github.WithHTTPClient(httpClient))
+	}
+	if baseURL != "" {
+		opts = append(opts, github.WithURLs(&baseURL, nil))
 	}
 	client, err := github.NewClient(opts...)
 	if err != nil {
@@ -341,14 +363,22 @@ func (l *DependabotPlugin) evalForBundle(ctx context.Context, repo *github.Repos
 }
 
 func (l *DependabotPlugin) FetchSecurityTeamMembers(ctx context.Context) ([]*github.User, error) {
-	members, _, err := l.githubClient.Teams.ListTeamMembersBySlug(ctx, *l.parsedConfig.Organization, *l.parsedConfig.SecurityTeamName, nil)
-	if err != nil {
-		if isPermissionError(err) {
-			return nil, nil
+	opts := &github.TeamListTeamMembersOptions{ListOptions: github.ListOptions{PerPage: 100}}
+	allMembers := make([]*github.User, 0)
+	for {
+		members, resp, err := l.githubClient.Teams.ListTeamMembersBySlug(ctx, *l.parsedConfig.Organization, *l.parsedConfig.SecurityTeamName, opts)
+		if err != nil {
+			if isPermissionError(err) {
+				return nil, nil
+			}
+			return nil, err
 		}
-		return nil, err
+		allMembers = append(allMembers, members...)
+		if resp.NextPage == 0 {
+			return allMembers, nil
+		}
+		opts.Page = resp.NextPage
 	}
-	return members, nil
 }
 
 func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, repo *github.Repository) ([]*github.DependabotAlert, error) {
@@ -387,6 +417,12 @@ func dependabotAlertStateFilter() string {
 func advanceDependabotAlertsPage(opts *github.ListAlertsOptions, resp *github.Response) bool {
 	if resp == nil {
 		return false
+	}
+
+	// GitHub pages the alerts of a repository with "after".
+	if resp.After != "" {
+		opts.After = resp.After
+		return true
 	}
 
 	if resp.Cursor != "" {

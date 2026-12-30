@@ -1,0 +1,117 @@
+{
+  "apiVersion": "harness.ccf.dev/v1alpha1",
+  "kind": "PolicyChecks",
+  "plugin": "plugin-dependabot",
+  "repo": "plugin-dependabot-policies",
+  "subjects": [
+    {
+      "type": "repository",
+      "identityLabels": [
+        "repository",
+        "organization"
+      ],
+      "labels": [
+        "provider",
+        "type"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "critical_vulnerabilities_count",
+      "package": "compliance_framework.critical_vulnerabilities_count",
+      "subject": "repository",
+      "violations": [
+        "too_many_critical_vulnerabilities"
+      ]
+    },
+    {
+      "id": "high_vulnerabilities_count",
+      "package": "compliance_framework.high_vulnerabilities_count",
+      "subject": "repository",
+      "violations": [
+        "too_many_high_vulnerabilities"
+      ]
+    },
+    {
+      "id": "medium_vulnerabilities_count",
+      "package": "compliance_framework.medium_vulnerabilities_count",
+      "subject": "repository",
+      "violations": [
+        "too_many_medium_vulnerabilities"
+      ]
+    },
+    {
+      "id": "low_vulnerabilities_count",
+      "package": "compliance_framework.low_vulnerabilities_count",
+      "subject": "repository",
+      "violations": [
+        "too_many_low_vulnerabilities"
+      ]
+    },
+    {
+      "id": "critical_vulnerabilities_dismissal",
+      "package": "compliance_framework.critical_vulnerabilities_dismissal",
+      "subject": "repository",
+      "violations": [
+        "critical_vulnerability_sla_breached"
+      ]
+    },
+    {
+      "id": "high_vulnerabilities_dismissal",
+      "package": "compliance_framework.high_vulnerabilities_dismissal",
+      "subject": "repository",
+      "violations": [
+        "high_vulnerability_sla_breached"
+      ]
+    },
+    {
+      "id": "medium_vulnerabilities_dismissal",
+      "package": "compliance_framework.medium_vulnerabilities_dismissal",
+      "subject": "repository",
+      "violations": [
+        "medium_vulnerability_sla_breached"
+      ]
+    },
+    {
+      "id": "low_vulnerabilities_dismissal",
+      "package": "compliance_framework.low_vulnerabilities_dismissal",
+      "subject": "repository",
+      "violations": [
+        "low_vulnerability_sla_breached"
+      ]
+    },
+    {
+      "id": "vulnerabilities_dismissed_by_security_team",
+      "package": "compliance_framework.vulnerabilities_dismissed_by_security_team",
+      "subject": "repository",
+      "violations": [
+        "dismissed_by_non_security_member"
+      ]
+    },
+    {
+      "id": "vulnerability_dismissal_count",
+      "package": "compliance_framework.vulnerability_dismissal_count",
+      "subject": "repository",
+      "violations": [
+        "too_many_dismissed_vulnerabilities"
+      ]
+    },
+    {
+      "id": "vulnerability_dismissal_date",
+      "package": "compliance_framework.vulnerability_dismissal_date",
+      "subject": "repository",
+      "violations": [
+        "dismissal_not_reassessed"
+      ]
+    },
+    {
+      "id": "vulnerability_patch_available",
+      "package": "compliance_framework.vulnerability_patch_available",
+      "subject": "repository",
+      "violations": [
+        "patchable_vulnerability_dismissed"
+      ]
+    }
+  ]
+}

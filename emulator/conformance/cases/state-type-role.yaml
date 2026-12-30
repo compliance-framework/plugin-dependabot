@@ -1,0 +1,12 @@
+apiVersion: harness.ccf.dev/v1alpha1
+kind: ConformanceCases
+operations:
+  repos/list-for-org:
+    params: { org: example-org, type: public, sort: full_name }
+    expect: { resource: repository, parent: example-org, where: { private: false } }
+  dependabot/list-alerts-for-repo:
+    params: { owner: example-org, repo: web, state: "dismissed,open" }
+    expect: { resource: alert, parent: example-org/web, where: { state: dismissed } }
+  teams/list-members-in-org:
+    params: { org: example-org, team_slug: security, role: maintainer }
+    expect: { resource: team_member, parent: example-org/security, where: { role: maintainer } }

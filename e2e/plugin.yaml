@@ -1,0 +1,12 @@
+# How the plugin is configured to run against the emulator in emulator/.
+apiVersion: harness.ccf.dev/v1alpha1
+kind: PluginE2E
+runs:
+  - name: bundled
+    config: { base_url: "${EMU_URL}", organization: example-org, security-team-name: security, token: "${EMU_TOKEN}" }
+  - name: app
+    rounds: first
+    config: { base_url: "${EMU_URL}", organization: example-org, security-team-name: security, app_id: "${EMU_APP_ID}", installation_id: "${EMU_INSTALLATION_ID}", private_key_file: "${EMU_APP_KEY_FILE}" }
+  # The policies of plugin-dependabot-granular-policies, which get one alert at a time.
+  - name: granular
+    config: { base_url: "${EMU_URL}", organization: example-org, token: "${EMU_TOKEN}", operational-mode: Granular }

@@ -1,0 +1,39 @@
+# What GitHub documents and its specification leaves out.
+apiVersion: harness.ccf.dev/v1alpha1
+kind: HarnessConfig
+
+# Which specification answers for which address.
+routes:
+  - { spec: "rest", hosts: ["api.github.com"], prefix: "/" }
+
+# The form of an error: a schema of the specification, and a body for it. Its texts can hold {{.Message}}, {{.DocsURL}}
+# and {{.Status}}, in lists and objects too.
+errorEnvelope:
+  schema: "#/components/schemas/basic-error"
+  template: {"documentation_url":"{{.DocsURL}}","message":"{{.Message}}","status":"{{.Status}}"}
+
+# https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api: 403 or 429, for both limits.
+rateLimit:
+  headers: { limit: X-RateLimit-Limit, remaining: X-RateLimit-Remaining, reset: X-RateLimit-Reset, used: X-RateLimit-Used, resource: X-RateLimit-Resource }
+  status: 403
+  secondary: { status: 403, documentationUrlSuffix: secondary-rate-limits }
+
+# Headers that every answer has, and query parameters that only the prose documents: { op: ..., name: ... }.
+requiredResponseHeaders: []
+undeclaredParams: []
+
+# What the emulator stores. parent says that an object belongs to one, whose key its own begins with, as in
+# example-org/app/1. own lists fields that GitHub does not have and only the handlers read.
+resources:
+  - { name: organization, schema: "#/components/schemas/simple-user", key: [login] }
+  # alerts_enabled: Dependabot alerts are turned on for the repository.
+  - { name: repository, schema: "#/components/schemas/minimal-repository", key: [name], parent: organization, own: [alerts_enabled] }
+  - { name: alert, schema: "#/components/schemas/dependabot-alert", key: [number], parent: repository }
+  # No operation answers with a team; it is only the parent of its members.
+  - { name: team, key: [slug], parent: organization }
+  - { name: team_member, schema: "#/components/schemas/team-member", key: [login], parent: team }
+
+# What leads to the next page of a list, by operation, where the name of its parameter does not tell what it holds:
+# page (the number of the page), offset (how many items come before it), cursor (a text that the page before gave) or
+# lastId (the id of the last item before it), and size, such as { orgs/list: { lastId: since, size: per_page } }
+pages: {}

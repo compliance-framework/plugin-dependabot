@@ -55,11 +55,50 @@ the agent can fill them from environment variables such as
 `CCF_PLUGINS_DEPENDABOT_CONFIG_PRIVATE_KEY`, when the agent's config file declares the key
 (for example `private_key: ""`).
 
-## Integration testing
+## GitHub Enterprise Server
 
-This plugin contains unit tests as well as integration tests.
+The plugin calls `https://api.github.com/`. For a GitHub Enterprise Server, set the address of its REST API:
 
-The Integration tests need a GitHub token to call to the GitHub API.
+```yaml
+plugins:
+  dependabot:
+    config:
+      base_url: https://github.example.com/api/v3/
+```
+
+A GitHub App gets its installation tokens from the same address.
+
+## Testing against the emulator
+
+[`emulator/`](emulator/README.md) is a small server that answers as GitHub does, from made-up organizations. With it and the
+[CCF plugin harness](https://github.com/compliance-framework/ccf-plugin-harness), which holds each call against GitHub's
+published specification, the plugin can be tested without a GitHub organization or a credential. CI runs all of this:
+
+```shell
+make emulator-conformance                 # does the emulator answer as GitHub's specification says?
+go -C integration test -count=1 ./...     # the plugin against the emulator
+e2e/check.sh collect                      # does the plugin read everything, to the last page of every list?
+```
+
+The integration tests build the plugin themselves. Go does not see that they depend on it, so without `-count=1` it can show
+an old result.
+
+`e2e/scenarios/` has a state of GitHub for each outcome of the policies in
+[plugin-dependabot-policies](https://github.com/compliance-framework/plugin-dependabot-policies) and
+[plugin-dependabot-granular-policies](https://github.com/compliance-framework/plugin-dependabot-granular-policies). With a
+checkout of such a repo, the CCF agent, and `harness` and `harness-policy` of a
+[release](https://github.com/compliance-framework/ccf-plugin-harness/releases) in `PATH`:
+
+```shell
+e2e/check.sh policies bundled ../plugin-dependabot-policies
+e2e/check.sh policies granular ../plugin-dependabot-granular-policies
+```
+
+A new or changed policy there needs its scenarios and its entry in `checks.json` added or changed here.
+
+## Integration testing against GitHub
+
+These tests need a GitHub token to call the GitHub API.
 
 ```shell
 GITHUB_TOKEN="<TOKEN>" go test ./... -v --tags integration

@@ -1,0 +1,148 @@
+# More of everything than one page has. The oldest alert is the last of the list, and it is the only one that is open.
+apiVersion: harness.ccf.dev/v1alpha1
+kind: Scenario
+metadata: { name: many, description: "More of everything than one page has, and the alert that matters is on the last one" }
+extends: baseline
+state:
+  repository:
+    - parent: example-org
+      repeat: 40
+      object:
+        name: "many-{{n}}"
+        full_name: "example-org/many-{{n}}"
+        id: { $id: "example-org/many-{{n}}" }
+        node_id: { $id: "example-org/many-{{n}}" }
+        owner: { login: "example-org", id: { $id: "organization:example-org" }, node_id: { $id: "organization:example-org" }, type: Organization, site_admin: false, gravatar_id: "", avatar_url: https://avatars.githubusercontent.com/u/1, html_url: "https://github.com/example-org", url: "https://api.github.com/users/example-org", followers_url: "https://api.github.com/users/example-org/followers", following_url: "https://api.github.com/users/example-org/following{/other_user}", gists_url: "https://api.github.com/users/example-org/gists{/gist_id}", starred_url: "https://api.github.com/users/example-org/starred{/owner}{/repo}", subscriptions_url: "https://api.github.com/users/example-org/subscriptions", organizations_url: "https://api.github.com/users/example-org/orgs", repos_url: "https://api.github.com/users/example-org/repos", events_url: "https://api.github.com/users/example-org/events{/privacy}", received_events_url: "https://api.github.com/users/example-org/received_events" }
+        private: true
+        visibility: private
+        description: null
+        fork: false
+        archived: false
+        disabled: false
+        alerts_enabled: true
+        created_at: "2023-01-15T12:00:00Z"
+        updated_at: "2026-01-10T12:00:00Z"
+        pushed_at: "2026-01-10T12:00:00Z"
+        html_url: "https://github.com/example-org/many-{{n}}"
+        url: "https://api.github.com/repos/example-org/many-{{n}}"
+        archive_url: "https://api.github.com/repos/example-org/many-{{n}}/{archive_format}{/ref}"
+        assignees_url: "https://api.github.com/repos/example-org/many-{{n}}/assignees{/user}"
+        blobs_url: "https://api.github.com/repos/example-org/many-{{n}}/git/blobs{/sha}"
+        branches_url: "https://api.github.com/repos/example-org/many-{{n}}/branches{/branch}"
+        collaborators_url: "https://api.github.com/repos/example-org/many-{{n}}/collaborators{/collaborator}"
+        comments_url: "https://api.github.com/repos/example-org/many-{{n}}/comments{/number}"
+        commits_url: "https://api.github.com/repos/example-org/many-{{n}}/commits{/sha}"
+        compare_url: "https://api.github.com/repos/example-org/many-{{n}}/compare/{base}...{head}"
+        contents_url: "https://api.github.com/repos/example-org/many-{{n}}/contents/{+path}"
+        contributors_url: "https://api.github.com/repos/example-org/many-{{n}}/contributors"
+        deployments_url: "https://api.github.com/repos/example-org/many-{{n}}/deployments"
+        downloads_url: "https://api.github.com/repos/example-org/many-{{n}}/downloads"
+        events_url: "https://api.github.com/repos/example-org/many-{{n}}/events"
+        forks_url: "https://api.github.com/repos/example-org/many-{{n}}/forks"
+        git_commits_url: "https://api.github.com/repos/example-org/many-{{n}}/git/commits{/sha}"
+        git_refs_url: "https://api.github.com/repos/example-org/many-{{n}}/git/refs{/sha}"
+        git_tags_url: "https://api.github.com/repos/example-org/many-{{n}}/git/tags{/sha}"
+        hooks_url: "https://api.github.com/repos/example-org/many-{{n}}/hooks"
+        issue_comment_url: "https://api.github.com/repos/example-org/many-{{n}}/issues/comments{/number}"
+        issue_events_url: "https://api.github.com/repos/example-org/many-{{n}}/issues/events{/number}"
+        issues_url: "https://api.github.com/repos/example-org/many-{{n}}/issues{/number}"
+        keys_url: "https://api.github.com/repos/example-org/many-{{n}}/keys{/key_id}"
+        labels_url: "https://api.github.com/repos/example-org/many-{{n}}/labels{/name}"
+        languages_url: "https://api.github.com/repos/example-org/many-{{n}}/languages"
+        merges_url: "https://api.github.com/repos/example-org/many-{{n}}/merges"
+        milestones_url: "https://api.github.com/repos/example-org/many-{{n}}/milestones{/number}"
+        notifications_url: "https://api.github.com/repos/example-org/many-{{n}}/notifications{?since,all,participating}"
+        pulls_url: "https://api.github.com/repos/example-org/many-{{n}}/pulls{/number}"
+        releases_url: "https://api.github.com/repos/example-org/many-{{n}}/releases{/id}"
+        stargazers_url: "https://api.github.com/repos/example-org/many-{{n}}/stargazers"
+        statuses_url: "https://api.github.com/repos/example-org/many-{{n}}/statuses/{sha}"
+        subscribers_url: "https://api.github.com/repos/example-org/many-{{n}}/subscribers"
+        subscription_url: "https://api.github.com/repos/example-org/many-{{n}}/subscription"
+        tags_url: "https://api.github.com/repos/example-org/many-{{n}}/tags"
+        teams_url: "https://api.github.com/repos/example-org/many-{{n}}/teams"
+        trees_url: "https://api.github.com/repos/example-org/many-{{n}}/git/trees{/sha}"
+  alert:
+    - parent: example-org/app
+      repeat: 120
+      object:
+        number: { $id: "many-{{n}}" }
+        state: auto_dismissed
+        created_at: "2026-01-05T12:00:00Z"
+        updated_at: "2026-01-06T12:00:00Z"
+        dismissed_at: null
+        dismissed_by: null
+        dismissed_reason: null
+        dismissed_comment: null
+        fixed_at: null
+        auto_dismissed_at: "2026-01-06T12:00:00Z"
+        url: "https://api.github.com/repos/example-org/app/dependabot/alerts/{{n}}"
+        html_url: "https://github.com/example-org/app/security/dependabot/{{n}}"
+        dependency: { package: { ecosystem: npm, name: "left-pad" }, manifest_path: package-lock.json, scope: runtime }
+        security_vulnerability: { package: { ecosystem: npm, name: "left-pad" }, severity: low, vulnerable_version_range: "< 2.0.0", first_patched_version: null }
+        security_advisory:
+          ghsa_id: "GHSA-aaaa-bbbb-1"
+          cve_id: "CVE-2026-1"
+          summary: "A weakness in left-pad"
+          description: "Made up"
+          severity: low
+          cvss: { score: 3.1, vector_string: null }
+          vulnerabilities: [{ package: { ecosystem: npm, name: "left-pad" }, severity: low, vulnerable_version_range: "< 2.0.0", first_patched_version: null }]
+          cwes: [{ cwe_id: CWE-79, name: "Cross-site scripting" }]
+          identifiers: [{ type: GHSA, value: "GHSA-aaaa-bbbb-1" }, { type: CVE, value: "CVE-2026-1" }]
+          references: [{ url: "https://github.com/advisories/GHSA-aaaa-bbbb-1" }]
+          published_at: "2026-01-04T12:00:00Z"
+          updated_at: "2026-01-04T12:00:00Z"
+          withdrawn_at: null
+    - parent: example-org/app
+      object:
+        number: 999
+        state: open
+        created_at: "2020-01-05T12:00:00Z"
+        updated_at: "2026-01-06T12:00:00Z"
+        dismissed_at: null
+        dismissed_by: null
+        dismissed_reason: null
+        dismissed_comment: null
+        fixed_at: null
+        url: "https://api.github.com/repos/example-org/app/dependabot/alerts/999"
+        html_url: "https://github.com/example-org/app/security/dependabot/999"
+        dependency: { package: { ecosystem: npm, name: "left-pad" }, manifest_path: package-lock.json, scope: runtime }
+        security_vulnerability: { package: { ecosystem: npm, name: "left-pad" }, severity: critical, vulnerable_version_range: "< 2.0.0", first_patched_version: null }
+        security_advisory:
+          ghsa_id: "GHSA-aaaa-bbbb-1"
+          cve_id: "CVE-2026-1"
+          summary: "A weakness in left-pad"
+          description: "Made up"
+          severity: critical
+          cvss: { score: 3.1, vector_string: null }
+          vulnerabilities: [{ package: { ecosystem: npm, name: "left-pad" }, severity: critical, vulnerable_version_range: "< 2.0.0", first_patched_version: null }]
+          cwes: [{ cwe_id: CWE-79, name: "Cross-site scripting" }]
+          identifiers: [{ type: GHSA, value: "GHSA-aaaa-bbbb-1" }, { type: CVE, value: "CVE-2026-1" }]
+          references: [{ url: "https://github.com/advisories/GHSA-aaaa-bbbb-1" }]
+          published_at: "2026-01-04T12:00:00Z"
+          updated_at: "2026-01-04T12:00:00Z"
+          withdrawn_at: null
+  team_member:
+    - parent: example-org/security
+      repeat: 110
+      object:
+        login: "many-guard-{{n}}"
+        id: { $id: "user:many-guard-{{n}}" }
+        node_id: { $id: "user:many-guard-{{n}}" }
+        type: User
+        site_admin: false
+        gravatar_id: ""
+        avatar_url: https://avatars.githubusercontent.com/u/1
+        html_url: "https://github.com/many-guard-{{n}}"
+        url: "https://api.github.com/users/many-guard-{{n}}"
+        followers_url: "https://api.github.com/users/many-guard-{{n}}/followers"
+        following_url: "https://api.github.com/users/many-guard-{{n}}/following{/other_user}"
+        gists_url: "https://api.github.com/users/many-guard-{{n}}/gists{/gist_id}"
+        starred_url: "https://api.github.com/users/many-guard-{{n}}/starred{/owner}{/repo}"
+        subscriptions_url: "https://api.github.com/users/many-guard-{{n}}/subscriptions"
+        organizations_url: "https://api.github.com/users/many-guard-{{n}}/orgs"
+        repos_url: "https://api.github.com/users/many-guard-{{n}}/repos"
+        events_url: "https://api.github.com/users/many-guard-{{n}}/events{/privacy}"
+        received_events_url: "https://api.github.com/users/many-guard-{{n}}/received_events"
+        role: member
+        inherited: false
