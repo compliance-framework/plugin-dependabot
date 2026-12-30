@@ -55,6 +55,29 @@ the agent can fill them from environment variables such as
 `CCF_PLUGINS_DEPENDABOT_CONFIG_PRIVATE_KEY`, when the agent's config file declares the key
 (for example `private_key: ""`).
 
+## Limits
+
+The plugin reads the newest alerts of each repository, and the members of the security team, up to a limit:
+
+```yaml
+plugins:
+  dependabot:
+    config:
+      max_alerts_per_repository: "1000" # the default
+      max_security_team_members: "1000" # the default
+```
+
+A limit is a whole number of at least 1. GitHub gives up to 100 of either in one call, so the defaults allow 10 calls for each
+repository, and 10 for the team. When a limit leaves something unread, the remarks of each piece of evidence that it affects
+say so and name the setting to raise, and the plugin logs a warning. A policy can then pass although an older alert, which was
+not read, violates it.
+
+## Repositories that cannot be read
+
+The plugin skips a repository when GitHub refuses to let it read the alerts, and logs a warning. When GitHub refuses
+repositories and none can be read, the run fails, so that a credential without the permissions above does not look like a
+success.
+
 ## GitHub Enterprise Server
 
 The plugin calls `https://api.github.com/`. For a GitHub Enterprise Server, set the address of its REST API:

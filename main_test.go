@@ -55,6 +55,9 @@ func (s *DependabotPluginSuite) newPlugin(mode OperationalMode) *DependabotPlugi
 		parsedConfig: &ParsedConfig{
 			Organization:    &org,
 			OperationalMode: mode,
+
+			MaxAlertsPerRepository: defaultMaxAlertsPerRepository,
+			MaxSecurityTeamMembers: defaultMaxSecurityTeamMembers,
 		},
 	}
 }
@@ -162,7 +165,7 @@ func (s *DependabotPluginSuite) TestEvalForGranular_NoAlerts() {
 	plugin := s.newPlugin(OperationalModeGranular)
 	helper := &mockApiHelper{}
 
-	err := plugin.evalForGranular(context.Background(), s.newRepo(), nil, &proto.EvalRequest{}, helper)
+	err := plugin.evalForGranular(context.Background(), s.newRepo(), nil, nil, &proto.EvalRequest{}, helper)
 
 	require.NoError(s.T(), err)
 	assert.Equal(s.T(), 0, helper.createEvidenceCalls)
@@ -173,7 +176,7 @@ func (s *DependabotPluginSuite) TestEvalForGranular_NoPolicyPathsSkipsCreateEvid
 	helper := &mockApiHelper{}
 	alerts := []*github.DependabotAlert{s.newAlert(), s.newAlert(), s.newAlert()}
 
-	err := plugin.evalForGranular(context.Background(), s.newRepo(), alerts, &proto.EvalRequest{}, helper)
+	err := plugin.evalForGranular(context.Background(), s.newRepo(), alerts, nil, &proto.EvalRequest{}, helper)
 
 	require.NoError(s.T(), err)
 	assert.Equal(s.T(), 0, helper.createEvidenceCalls)
@@ -184,7 +187,7 @@ func (s *DependabotPluginSuite) TestEvalForGranular_NoPolicyPathsDoNotSurfaceCre
 	wantErr := errors.New("api unavailable")
 	helper := &mockApiHelper{createEvidenceErr: wantErr}
 
-	err := plugin.evalForGranular(context.Background(), s.newRepo(), []*github.DependabotAlert{s.newAlert()}, &proto.EvalRequest{}, helper)
+	err := plugin.evalForGranular(context.Background(), s.newRepo(), []*github.DependabotAlert{s.newAlert()}, nil, &proto.EvalRequest{}, helper)
 
 	require.NoError(s.T(), err)
 	assert.Equal(s.T(), 0, helper.createEvidenceCalls)
@@ -195,7 +198,7 @@ func (s *DependabotPluginSuite) TestEvalForGranular_NoPolicyPathsSkipAllNoOpApiC
 	helper := &mockApiHelper{createEvidenceErr: errors.New("fail")}
 	alerts := []*github.DependabotAlert{s.newAlert(), s.newAlert(), s.newAlert()}
 
-	err := plugin.evalForGranular(context.Background(), s.newRepo(), alerts, &proto.EvalRequest{}, helper)
+	err := plugin.evalForGranular(context.Background(), s.newRepo(), alerts, nil, &proto.EvalRequest{}, helper)
 
 	require.NoError(s.T(), err)
 	assert.Equal(s.T(), 0, helper.createEvidenceCalls)
@@ -208,7 +211,7 @@ func (s *DependabotPluginSuite) TestEvalForBundle_CallsCreateEvidenceOnce() {
 	helper := &mockApiHelper{}
 
 	// no policy paths → EvaluatePolicies returns empty evidence without invoking OPA
-	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, nil, &proto.EvalRequest{}, helper)
+	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, nil, nil, &proto.EvalRequest{}, helper)
 
 	require.NoError(s.T(), err)
 	assert.Equal(s.T(), 1, helper.createEvidenceCalls)
@@ -219,7 +222,7 @@ func (s *DependabotPluginSuite) TestEvalForBundle_WithSecurityTeamMembers() {
 	helper := &mockApiHelper{}
 	members := []*github.User{{Login: ptr("security-bot")}}
 
-	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, members, &proto.EvalRequest{}, helper)
+	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, members, nil, &proto.EvalRequest{}, helper)
 
 	require.NoError(s.T(), err)
 	assert.Equal(s.T(), 1, helper.createEvidenceCalls)
@@ -230,7 +233,7 @@ func (s *DependabotPluginSuite) TestEvalForBundle_CreateEvidenceError() {
 	wantErr := errors.New("api unavailable")
 	helper := &mockApiHelper{createEvidenceErr: wantErr}
 
-	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, nil, &proto.EvalRequest{}, helper)
+	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, nil, nil, &proto.EvalRequest{}, helper)
 
 	require.ErrorIs(s.T(), err, wantErr)
 }
@@ -347,10 +350,11 @@ func (s *DependabotPluginSuite) TestFetchRepositoryDependabotAlerts_UsesSingleCo
 	)
 	require.NoError(s.T(), err)
 
-	alerts, err := plugin.FetchRepositoryDependabotAlerts(context.Background(), s.newRepo())
+	alerts, cut, err := plugin.FetchRepositoryDependabotAlerts(context.Background(), s.newRepo())
 
 	require.NoError(s.T(), err)
 	require.Len(s.T(), alerts, 2)
+	assert.False(s.T(), cut)
 	assert.Equal(s.T(), 1, requests)
 	assert.Equal(s.T(), "fixed", alerts[0].GetState())
 	assert.Equal(s.T(), "dismissed", alerts[1].GetState())
@@ -431,4 +435,25 @@ func TestParseBaseURL(t *testing.T) {
 		require.Error(t, err, raw)
 		assert.NotContains(t, err.Error(), "secret")
 	}
+}
+
+func TestParseLimit(t *testing.T) {
+	for raw, want := range map[string]int{"": 1000, " ": 1000, "1": 1, "250": 250} {
+		got, err := parseLimit("max", raw, 1000)
+		require.NoError(t, err)
+		assert.Equal(t, want, got, "%q", raw)
+	}
+	for _, raw := range []string{"0", "-1", "1.5", "all"} {
+		_, err := parseLimit("max", raw, 1000)
+		assert.Error(t, err, "%q", raw)
+	}
+}
+
+func TestAppendRemarks(t *testing.T) {
+	evidences := []*proto.Evidence{{}, {Remarks: ptr("From the policy.")}}
+	appendRemarks(evidences, nil)
+	assert.Nil(t, evidences[0].Remarks)
+	appendRemarks(evidences, []string{"Incomplete."})
+	assert.Equal(t, "Incomplete.", evidences[0].GetRemarks())
+	assert.Equal(t, "From the policy.\n\nIncomplete.", evidences[1].GetRemarks())
 }
