@@ -356,6 +356,15 @@ func (s *DependabotPluginSuite) TestFetchRepositoryDependabotAlerts_UsesSingleCo
 	assert.Equal(s.T(), "dismissed", alerts[1].GetState())
 }
 
+func (s *DependabotPluginSuite) TestAdvanceDependabotAlertsPage_UsesAfter() {
+	opts := &github.ListAlertsOptions{}
+
+	hasNext := advanceDependabotAlertsPage(opts, &github.Response{After: "after-2"})
+
+	require.True(s.T(), hasNext)
+	assert.Equal(s.T(), "after-2", opts.ListCursorOptions.After)
+}
+
 func (s *DependabotPluginSuite) TestAdvanceDependabotAlertsPage_UsesCursor() {
 	opts := &github.ListAlertsOptions{}
 

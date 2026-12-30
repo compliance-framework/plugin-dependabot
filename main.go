@@ -341,14 +341,22 @@ func (l *DependabotPlugin) evalForBundle(ctx context.Context, repo *github.Repos
 }
 
 func (l *DependabotPlugin) FetchSecurityTeamMembers(ctx context.Context) ([]*github.User, error) {
-	members, _, err := l.githubClient.Teams.ListTeamMembersBySlug(ctx, *l.parsedConfig.Organization, *l.parsedConfig.SecurityTeamName, nil)
-	if err != nil {
-		if isPermissionError(err) {
-			return nil, nil
+	opts := &github.TeamListTeamMembersOptions{ListOptions: github.ListOptions{PerPage: 100}}
+	allMembers := make([]*github.User, 0)
+	for {
+		members, resp, err := l.githubClient.Teams.ListTeamMembersBySlug(ctx, *l.parsedConfig.Organization, *l.parsedConfig.SecurityTeamName, opts)
+		if err != nil {
+			if isPermissionError(err) {
+				return nil, nil
+			}
+			return nil, err
 		}
-		return nil, err
+		allMembers = append(allMembers, members...)
+		if resp.NextPage == 0 {
+			return allMembers, nil
+		}
+		opts.Page = resp.NextPage
 	}
-	return members, nil
 }
 
 func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, repo *github.Repository) ([]*github.DependabotAlert, error) {
@@ -387,6 +395,12 @@ func dependabotAlertStateFilter() string {
 func advanceDependabotAlertsPage(opts *github.ListAlertsOptions, resp *github.Response) bool {
 	if resp == nil {
 		return false
+	}
+
+	// GitHub pages the alerts of a repository with "after".
+	if resp.After != "" {
+		opts.After = resp.After
+		return true
 	}
 
 	if resp.Cursor != "" {
