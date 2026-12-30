@@ -1,0 +1,5 @@
+lisa-design:
+- integration/go.mod has a replace for ../emulator. The emulator is not released as a module, and the module integration/ is for tests only. It is a module of its own so that the root go.mod never needs that replace, which the release check refuses.
+- The tests build the plugin and talk to it over go-plugin, because a main package cannot be imported.
+- The scenarios of the policies are in e2e/scenarios/ of this repo, one folder for each policy repo.
+- Most of the size is the generated part of GitHub's specification in emulator/spec/ (5.8k lines).
