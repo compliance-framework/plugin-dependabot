@@ -218,6 +218,31 @@ func TestGoesOnWithoutARepositoryItMayNotRead(t *testing.T) {
 	equal(t, "repositories", slices.Collect(maps.Keys(bundled(t, evidence))), []string{"example-org/web", "example-org/lib-1", "example-org/lib-2"})
 }
 
+// Without the team one policy skips, which sends no evidence, so the error is the only sign of it.
+func TestGoesOnWithoutTheSecurityTeamAndFails(t *testing.T) {
+	refused := contract.Fault{Kind: "status", Op: "teams/list-members-in-org", Status: http.StatusForbidden}
+	env, config := start(t)
+	env.Faults(refused)
+	evidence, err := plugin.Collect(t, config)
+	if err == nil || !strings.Contains(err.Error(), "security team security could not be read") {
+		t.Errorf("got the error %v", err)
+	}
+	repos := bundled(t, evidence)
+	if len(repos) != 4 {
+		t.Errorf("%d repositories, want 4", len(repos))
+	}
+	if team := repos["example-org/app"].SecurityTeamMembers; team != nil {
+		t.Errorf("the policies got the team %v", team)
+	}
+
+	// The granular policies do not get the team, so it does not matter to them.
+	config["operational-mode"] = "Granular"
+	env.Faults(refused)
+	if _, err := plugin.Collect(t, config); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestFailsWhenEveryRepositoryIsRefused(t *testing.T) {
 	for _, op := range []string{"repos/check-vulnerability-alerts", "dependabot/list-alerts-for-repo"} {
 		t.Run(op, func(t *testing.T) {

@@ -72,11 +72,14 @@ repository, and 10 for the team. When a limit leaves something unread, the remar
 say so and name the setting to raise, and the plugin logs a warning. A policy can then pass although an older alert, which was
 not read, violates it.
 
-## Repositories that cannot be read
+## Data that cannot be read
 
 The plugin skips a repository when GitHub refuses to let it read the alerts, and logs a warning. When GitHub refuses
 repositories and none can be read, the run fails, so that a credential without the permissions above does not look like a
 success.
+
+When GitHub refuses the members of the security team, the policies that need no team still get their data, and the run ends with
+an error, so that the missing check of who dismissed an alert is seen.
 
 ## GitHub Enterprise Server
 
