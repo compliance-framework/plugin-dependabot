@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.0](https://github.com/compliance-framework/plugin-dependabot/compare/v0.10.1...v0.11.0) (2026-12-30)
+
+
+### Features
+
+* add base_url, and test against an emulator of the GitHub API ([#50](https://github.com/compliance-framework/plugin-dependabot/issues/50)) ([3461731](https://github.com/compliance-framework/plugin-dependabot/commit/3461731d04b56840c8044a02edf04ec960fd2107))
+* limit what is read, and fail when every repository is refused ([#51](https://github.com/compliance-framework/plugin-dependabot/issues/51)) ([8fb58f9](https://github.com/compliance-framework/plugin-dependabot/commit/8fb58f9aa150c2dbd0486d1ba017ea7d49ab9993))
+
+
+### Bug Fixes
+
+* **deps:** bump agent to v0.10.0 ([#49](https://github.com/compliance-framework/plugin-dependabot/issues/49)) ([c64520b](https://github.com/compliance-framework/plugin-dependabot/commit/c64520b16309aaae474384a07107866b685f4576))
+* **deps:** update security fixes (gomod) [security] ([#47](https://github.com/compliance-framework/plugin-dependabot/issues/47)) ([46bdeb4](https://github.com/compliance-framework/plugin-dependabot/commit/46bdeb4dcb7bb8794587dd4bf02c519bc321e591))
+* end with an error when the security team can't be read ([#52](https://github.com/compliance-framework/plugin-dependabot/issues/52)) ([fed7af4](https://github.com/compliance-framework/plugin-dependabot/commit/fed7af459703c0a24dde2e361721fdf0f717c764))
+
 ## [0.10.1](https://github.com/compliance-framework/plugin-dependabot/compare/v0.10.0...v0.10.1) (2026-12-02)
 
 
