@@ -62,14 +62,14 @@ func TestAuthConfigHTTPClient(t *testing.T) {
 	}
 
 	t.Run("no credentials", func(t *testing.T) {
-		c, err := (&AuthConfig{}).httpClient(context.Background())
+		c, err := (&AuthConfig{}).httpClient(context.Background(), "")
 		if err != nil || c != nil {
 			t.Fatalf("client %v, error %v; want nil, nil", c, err)
 		}
 	})
 
 	t.Run("token", func(t *testing.T) {
-		c, err := (&AuthConfig{Token: "ghp_abc"}).httpClient(context.Background())
+		c, err := (&AuthConfig{Token: "ghp_abc"}).httpClient(context.Background(), "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,7 +84,7 @@ func TestAuthConfigHTTPClient(t *testing.T) {
 		"app with plain PEM key": {AppID: "1", InstallationID: "2", PrivateKey: string(pemKey)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			c, err := cfg.httpClient(context.Background())
+			c, err := cfg.httpClient(context.Background(), "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +105,7 @@ func TestAuthConfigHTTPClient(t *testing.T) {
 		"key is not a PEM key": {AppID: "1", InstallationID: "2", PrivateKey: base64.StdEncoding.EncodeToString([]byte("nope"))},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := cfg.httpClient(context.Background()); err == nil {
+			if _, err := cfg.httpClient(context.Background(), ""); err == nil {
 				t.Fatal("expected an error")
 			}
 		})

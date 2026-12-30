@@ -55,11 +55,22 @@ the agent can fill them from environment variables such as
 `CCF_PLUGINS_DEPENDABOT_CONFIG_PRIVATE_KEY`, when the agent's config file declares the key
 (for example `private_key: ""`).
 
-## Integration testing
+## GitHub Enterprise Server
 
-This plugin contains unit tests as well as integration tests.
+The plugin calls `https://api.github.com/`. For a GitHub Enterprise Server, set the address of its REST API:
 
-The Integration tests need a GitHub token to call to the GitHub API.
+```yaml
+plugins:
+  dependabot:
+    config:
+      base_url: https://github.example.com/api/v3/
+```
+
+A GitHub App gets its installation tokens from the same address.
+
+## Integration testing against GitHub
+
+These tests need a GitHub token to call the GitHub API.
 
 ```shell
 GITHUB_TOKEN="<TOKEN>" go test ./... -v --tags integration
