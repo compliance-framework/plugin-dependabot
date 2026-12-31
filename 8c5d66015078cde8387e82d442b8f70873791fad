@@ -1,0 +1,2 @@
+lisa-selfreview:
+- The emulator ignores its own state. Planted on purpose, so not fixed.
