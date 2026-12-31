@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -69,6 +70,14 @@ type DependabotData struct {
 	// Pointer-to-slice allows distinguishing: nil (not configured/fetched) vs &[] (empty team) vs &[members] (has members).
 	// omitempty omits nil, but emits empty or non-empty slices.
 	SecurityTeamMembers *[]*github.User `json:"security_team_members,omitempty"`
+	// SecurityUpdates is left out when GitHub did not let the plugin read it, so that policies don't take that for off.
+	SecurityUpdates *SecurityUpdates `json:"security_updates,omitempty"`
+}
+
+// SecurityUpdates says whether Dependabot opens pull requests that fix the alerts of a repository.
+type SecurityUpdates struct {
+	Enabled bool `json:"enabled"`
+	Paused  bool `json:"paused"` // GitHub pauses them where nobody has touched Dependabot's pull requests for a while
 }
 
 var errDependabotAlertsPermissionDenied = errors.New("insufficient permissions to fetch dependabot alerts")
@@ -287,6 +296,8 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 	read := 0
 	// The repositories that GitHub does not let the plugin read, each with the reason
 	var refused []error
+	// What is missing from the evidence of repositories that were read
+	var incomplete []error
 
 	for !done {
 		select {
@@ -339,7 +350,16 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 				}
 			default:
 				l.logger.Debug("Eval: using bundle path", "repo", repo.GetFullName())
-				if err := l.evalForBundle(ctx, repo, alerts, securityTeamMembers, remarks, req, apiHelper); err != nil {
+				securityUpdates, err := l.FetchSecurityUpdates(ctx, repo)
+				if err != nil {
+					l.logger.Warn("Going on without the state of the security updates", "repo", repo.GetFullName(), "error", err)
+					incomplete = append(incomplete, fmt.Errorf("failed to read whether security updates are enabled in %s: %w", repo.GetFullName(), err))
+				}
+				data := &DependabotData{Alerts: alerts, SecurityUpdates: securityUpdates}
+				if securityTeamMembers != nil {
+					data.SecurityTeamMembers = &securityTeamMembers
+				}
+				if err := l.evalForBundle(ctx, repo, data, remarks, req, apiHelper); err != nil {
 					return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, err
 				}
 			}
@@ -357,7 +377,10 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 
 	// A policy that skips sends no evidence, so without this error nobody would see why.
 	if teamRefused != nil {
-		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, teamRefused
+		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, errors.Join(append(incomplete, teamRefused)...)
+	}
+	if len(incomplete) > 0 {
+		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, errors.Join(incomplete...)
 	}
 
 	return &proto.EvalResponse{
@@ -430,14 +453,8 @@ func (l *DependabotPlugin) evalForGranular(ctx context.Context, repo *github.Rep
 	return nil
 }
 
-func (l *DependabotPlugin) evalForBundle(ctx context.Context, repo *github.Repository, alerts []*github.DependabotAlert, securityTeamMembers []*github.User, remarks []string, req *proto.EvalRequest, apiHelper runner.ApiHelper) error {
-	l.logger.Debug("evalForBundle: starting", "repo", repo.GetFullName(), "alert_count", len(alerts), "policy_paths", req.GetPolicyPaths())
-	data := &DependabotData{
-		Alerts: alerts,
-	}
-	if securityTeamMembers != nil {
-		data.SecurityTeamMembers = &securityTeamMembers
-	}
+func (l *DependabotPlugin) evalForBundle(ctx context.Context, repo *github.Repository, data *DependabotData, remarks []string, req *proto.EvalRequest, apiHelper runner.ApiHelper) error {
+	l.logger.Debug("evalForBundle: starting", "repo", repo.GetFullName(), "alert_count", len(data.Alerts), "policy_paths", req.GetPolicyPaths())
 
 	evidences, err := l.EvaluatePolicies(ctx, repo, data, req)
 	if err != nil {
@@ -511,6 +528,19 @@ func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, 
 
 	l.logger.Debug("Fetched repository dependabot alerts from GitHub API", "repo", repo.GetFullName(), "state", stateFilter, "count", len(allAlerts), "cut", cut)
 	return allAlerts, cut, nil
+}
+
+// FetchSecurityUpdates tells whether Dependabot security updates are on for a repository. GitHub documents 404 as its
+// answer for a repository where they are off.
+func (l *DependabotPlugin) FetchSecurityUpdates(ctx context.Context, repo *github.Repository) (*SecurityUpdates, error) {
+	state, resp, err := l.githubClient.Repositories.GetAutomatedSecurityFixes(ctx, repo.GetOwner().GetLogin(), repo.GetName())
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
+		return &SecurityUpdates{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &SecurityUpdates{Enabled: state.GetEnabled(), Paused: state.GetPaused()}, nil
 }
 
 func dependabotAlertStateFilter() string {

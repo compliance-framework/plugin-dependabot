@@ -1447,6 +1447,27 @@
         "title": "Basic Error",
         "type": "object"
       },
+      "check-automated-security-fixes": {
+        "description": "Check Dependabot security updates",
+        "properties": {
+          "enabled": {
+            "description": "Whether Dependabot security updates are enabled for the repository.",
+            "example": true,
+            "type": "boolean"
+          },
+          "paused": {
+            "description": "Whether Dependabot security updates are paused for the repository.",
+            "example": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "paused"
+        ],
+        "title": "Check Dependabot security updates",
+        "type": "object"
+      },
       "code-of-conduct": {
         "description": "Code Of Conduct",
         "properties": {
@@ -4284,6 +4305,57 @@
           "enabledForGitHubApps": true,
           "githubCloudOnly": false,
           "subcategory": "members"
+        }
+      }
+    },
+    "/repos/{owner}/{repo}/automated-security-fixes": {
+      "get": {
+        "description": "Shows whether Dependabot security updates are enabled, disabled or paused for a repository. The authenticated user must have admin read access to the repository. For more information, see \"[Configuring Dependabot security updates](https://docs.github.com/articles/configuring-automated-security-fixes)\".",
+        "externalDocs": {
+          "description": "API method documentation",
+          "url": "https://docs.github.com/rest/repos/repos#check-if-dependabot-security-updates-are-enabled-for-a-repository"
+        },
+        "operationId": "repos/check-automated-security-fixes",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/owner"
+          },
+          {
+            "$ref": "#/components/parameters/repo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "enabled": true,
+                      "paused": false
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/check-automated-security-fixes"
+                }
+              }
+            },
+            "description": "Response if Dependabot is enabled"
+          },
+          "404": {
+            "description": "Not Found if Dependabot is not enabled for the repository"
+          }
+        },
+        "summary": "Check if Dependabot security updates are enabled for a repository",
+        "tags": [
+          "repos"
+        ],
+        "x-github": {
+          "category": "repos",
+          "enabledForGitHubApps": true,
+          "githubCloudOnly": false,
+          "subcategory": "repos"
         }
       }
     },

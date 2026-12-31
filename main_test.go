@@ -211,7 +211,7 @@ func (s *DependabotPluginSuite) TestEvalForBundle_CallsCreateEvidenceOnce() {
 	helper := &mockApiHelper{}
 
 	// no policy paths → EvaluatePolicies returns empty evidence without invoking OPA
-	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, nil, nil, &proto.EvalRequest{}, helper)
+	err := plugin.evalForBundle(context.Background(), s.newRepo(), &DependabotData{}, nil, &proto.EvalRequest{}, helper)
 
 	require.NoError(s.T(), err)
 	assert.Equal(s.T(), 1, helper.createEvidenceCalls)
@@ -222,7 +222,7 @@ func (s *DependabotPluginSuite) TestEvalForBundle_WithSecurityTeamMembers() {
 	helper := &mockApiHelper{}
 	members := []*github.User{{Login: ptr("security-bot")}}
 
-	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, members, nil, &proto.EvalRequest{}, helper)
+	err := plugin.evalForBundle(context.Background(), s.newRepo(), &DependabotData{SecurityTeamMembers: &members}, nil, &proto.EvalRequest{}, helper)
 
 	require.NoError(s.T(), err)
 	assert.Equal(s.T(), 1, helper.createEvidenceCalls)
@@ -233,7 +233,7 @@ func (s *DependabotPluginSuite) TestEvalForBundle_CreateEvidenceError() {
 	wantErr := errors.New("api unavailable")
 	helper := &mockApiHelper{createEvidenceErr: wantErr}
 
-	err := plugin.evalForBundle(context.Background(), s.newRepo(), nil, nil, nil, &proto.EvalRequest{}, helper)
+	err := plugin.evalForBundle(context.Background(), s.newRepo(), &DependabotData{}, nil, &proto.EvalRequest{}, helper)
 
 	require.ErrorIs(s.T(), err, wantErr)
 }

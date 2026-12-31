@@ -36,6 +36,10 @@ type input struct {
 	SecurityTeamMembers []struct {
 		Login string `json:"login"`
 	} `json:"security_team_members"`
+	SecurityUpdates *struct {
+		Enabled bool `json:"enabled"`
+		Paused  bool `json:"paused"`
+	} `json:"security_updates"`
 }
 
 func start(t *testing.T, options ...kittest.Option) (*kittest.Env, map[string]string) {
@@ -158,6 +162,35 @@ func TestLimits(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestReadsTheStateOfTheSecurityUpdates(t *testing.T) {
+	_, config := start(t)
+	evidence, err := plugin.Collect(t, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repos := bundled(t, evidence)
+	for repo, want := range map[string][2]bool{"app": {true, false}, "web": {true, true}, "lib-1": {true, false}, "lib-2": {false, false}} {
+		got := repos["example-org/"+repo].SecurityUpdates
+		if got == nil || got.Enabled != want[0] || got.Paused != want[1] {
+			t.Errorf("%s: security updates %+v, want enabled %t and paused %t", repo, got, want[0], want[1])
+		}
+	}
+}
+
+// The other data of the repository is still evaluated, and the run fails, so that the gap is seen.
+func TestReportsSecurityUpdatesItMayNotRead(t *testing.T) {
+	env, config := start(t)
+	env.Faults(contract.Fault{Kind: "status", Op: "repos/check-automated-security-fixes", Status: http.StatusForbidden, Where: map[string]any{"repo": "app"}})
+	evidence, err := plugin.Collect(t, config)
+	if err == nil || !strings.Contains(err.Error(), "security updates") {
+		t.Errorf("got the error %v", err)
+	}
+	repos := bundled(t, evidence)
+	if len(repos) != 4 || repos["example-org/app"].SecurityUpdates != nil || repos["example-org/web"].SecurityUpdates == nil {
+		t.Errorf("got %+v", repos)
 	}
 }
 

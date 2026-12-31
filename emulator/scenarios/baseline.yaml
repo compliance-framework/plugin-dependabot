@@ -403,6 +403,11 @@ state:
         tags_url: "https://api.github.com/repos/other-org/app/tags"
         teams_url: "https://api.github.com/repos/other-org/app/teams"
         trees_url: "https://api.github.com/repos/other-org/app/git/trees{/sha}"
+  # A repository without one has Dependabot security updates turned off
+  security_updates:
+    - { parent: example-org/app, object: { name: state, enabled: true, paused: false } }
+    - { parent: example-org/web, object: { name: state, enabled: true, paused: true } }
+    - { parent: example-org/lib-1, object: { name: state, enabled: true, paused: false } }
   alert:
     - parent: example-org/app
       object:

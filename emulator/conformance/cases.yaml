@@ -10,6 +10,10 @@ operations:
     params: { owner: example-org }
     answers: { 204: { repo: app }, 404: { repo: quiet } }
     notFound: [{ owner: no-such-org, repo: app }, { repo: no-such-repo }]
+  repos/check-automated-security-fixes:
+    params: { owner: example-org, repo: web }
+    expect: { resource: security_updates, key: example-org/web/state }
+    notFound: [{ owner: no-such-org }, { repo: no-such-repo }, { repo: lib-2 }] # lib-2 has them turned off
   dependabot/list-alerts-for-repo:
     params: { owner: example-org, repo: web }
     expect: { resource: alert, parent: example-org/web }

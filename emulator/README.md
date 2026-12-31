@@ -9,6 +9,7 @@ that everything here runs with.
 |---|---|
 | `repos/list-for-org` | The repositories of an organization, in pages |
 | `repos/check-vulnerability-alerts` | 204 when Dependabot alerts are turned on for a repository, and 404 when they are not |
+| `repos/check-automated-security-fixes` | Whether Dependabot security updates are on or paused for a repository, and 404 when they are off |
 | `dependabot/list-alerts-for-repo` | The alerts of a repository, in pages that lead on with `after` |
 | `teams/list-members-in-org` | The members of a team, in pages |
 | `apps/create-installation-access-token` | A token for a GitHub App. The kit answers this one |
@@ -27,7 +28,7 @@ that everything here runs with.
 
 ## Known differences from GitHub
 
-- **Missing permissions.** Without the permission for them, `repos/check-vulnerability-alerts` and the alerts give a 403. What
+- **Missing permissions.** Without the permission for them, `repos/check-vulnerability-alerts`, `repos/check-automated-security-fixes` and the alerts give a 403. What
   GitHub answers for the first one is not documented: a 404 there would look like alerts that are turned off.
 - **Alerts that are turned off.** Asking for the alerts of such a repository gives a 403. GitHub's
   specification lists the status and does not say when it comes.

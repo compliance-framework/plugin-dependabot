@@ -10,7 +10,7 @@ The plugin authenticates with a token (a fine-grained personal access token, for
 GitHub App installation. Either needs at minimum the following permissions:
 
 * Dependabot Alerts (read-only) - Used for reading alerts
-* Administration (read-only) - Used to check whether a repository has alerts enabled
+* Administration (read-only) - Used to check whether a repository has alerts and security updates enabled
 
 With a token:
 

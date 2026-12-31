@@ -28,6 +28,8 @@ resources:
   - { name: organization, schema: "#/components/schemas/simple-user", key: [login] }
   # alerts_enabled: Dependabot alerts are turned on for the repository.
   - { name: repository, schema: "#/components/schemas/minimal-repository", key: [name], parent: organization, own: [alerts_enabled] }
+  # Whether Dependabot security updates are on or paused. name is always state: GitHub has one of them for each repository.
+  - { name: security_updates, schema: "#/components/schemas/check-automated-security-fixes", key: [name], parent: repository, own: [name] }
   - { name: alert, schema: "#/components/schemas/dependabot-alert", key: [number], parent: repository }
   # No operation answers with a team; it is only the parent of its members.
   - { name: team, key: [slug], parent: organization }

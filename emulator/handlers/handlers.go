@@ -15,6 +15,7 @@ import (
 func Register(s *kit.Server) {
 	s.Handle("repos/list-for-org", listRepositories)
 	s.Handle("repos/check-vulnerability-alerts", checkAlertsEnabled)
+	s.Handle("repos/check-automated-security-fixes", checkSecurityUpdates)
 	s.Handle("dependabot/list-alerts-for-repo", listAlerts)
 	s.Handle("teams/list-members-in-org", listTeamMembers)
 }
@@ -78,6 +79,22 @@ func checkAlertsEnabled(r *kit.Request) (*kit.Response, error) {
 		return nil, kit.NotFound()
 	}
 	return kit.NoContent(), nil
+}
+
+// checkSecurityUpdates answers 404 for a repository where they are off, as GitHub documents.
+func checkSecurityUpdates(r *kit.Request) (*kit.Response, error) {
+	_, key, err := repository(r)
+	if err != nil {
+		return nil, err
+	}
+	if !r.Actor.Can("administration", "read") {
+		return nil, kit.Forbidden()
+	}
+	state, ok := r.Store.Get("security_updates", key+"/state")
+	if !ok {
+		return nil, kit.NotFound()
+	}
+	return kit.JSON(http.StatusOK, r.Store.Public("security_updates", state)), nil
 }
 
 func listAlerts(r *kit.Request) (*kit.Response, error) {

@@ -22,7 +22,7 @@ specs:
     vendored: true
     subset:
       path: spec/rest.json
-      sha256: 1762f389411c4eef6602314e64b1cd64eff29b45b1ac8c4602c1963719061454
+      sha256: dad25141d231e97961b249102868ee00d1aa2a463816bcbaffe09f2c25ffc4b1
     index:
       path: spec/rest.index.json
       sha256: 6e18dc5a3abbdd9f3040acd7852742b855acc4c1f9c08f574ca85ebab6a88056

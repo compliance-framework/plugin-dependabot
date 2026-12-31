@@ -53,6 +53,10 @@ var bindings = map[string]conformance.Call[client]{
 		o, r, err := c.Repositories.GetVulnerabilityAlerts(ctx, in.Path("owner"), in.Path("repo"))
 		return conformance.Out(o, conformance.NextPage(r)), err
 	},
+	"repos/check-automated-security-fixes": func(ctx context.Context, c client, in conformance.Input) (conformance.Output, error) {
+		o, r, err := c.Repositories.GetAutomatedSecurityFixes(ctx, in.Path("owner"), in.Path("repo"))
+		return conformance.Out(o, conformance.NextPage(r)), err
+	},
 	"dependabot/list-alerts-for-repo": func(ctx context.Context, c client, in conformance.Input) (conformance.Output, error) {
 		text := func(name string) *string {
 			if v := in.Query(name); v != "" {
