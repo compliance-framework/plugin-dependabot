@@ -39,7 +39,7 @@ type input struct {
 	SecurityUpdates *struct {
 		Enabled bool `json:"enabled"`
 		Paused  bool `json:"paused"`
-	} `json:"dependabot_security_updates"`
+	} `json:"security_updates"`
 }
 
 func start(t *testing.T, options ...kittest.Option) (*kittest.Env, map[string]string) {

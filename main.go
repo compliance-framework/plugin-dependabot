@@ -71,7 +71,7 @@ type DependabotData struct {
 	// omitempty omits nil, but emits empty or non-empty slices.
 	SecurityTeamMembers *[]*github.User `json:"security_team_members,omitempty"`
 	// SecurityUpdates is left out when GitHub did not let the plugin read it, so that policies don't take that for off.
-	SecurityUpdates *SecurityUpdates `json:"dependabot_security_updates,omitempty"`
+	SecurityUpdates *SecurityUpdates `json:"security_updates,omitempty"`
 }
 
 // SecurityUpdates says whether Dependabot opens pull requests that fix the alerts of a repository.
@@ -533,7 +533,12 @@ func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, 
 // FetchSecurityUpdates tells whether Dependabot security updates are on for a repository. GitHub documents 404 as its
 // answer for a repository where they are off.
 func (l *DependabotPlugin) FetchSecurityUpdates(ctx context.Context, repo *github.Repository) (*SecurityUpdates, error) {
-	state, resp, err := l.githubClient.Repositories.GetAutomatedSecurityFixes(ctx, repo.GetOwner().GetLogin(), repo.GetName())
+	call, err := l.githubClient.NewRequest(ctx, http.MethodGet, fmt.Sprintf("repos/%s/%s/dependabot/security-updates", repo.GetOwner().GetLogin(), repo.GetName()), nil)
+	if err != nil {
+		return nil, err
+	}
+	state := &github.AutomatedSecurityFixes{}
+	resp, err := l.githubClient.Do(call, state)
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
 		return &SecurityUpdates{}, nil
 	}
