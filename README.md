@@ -103,24 +103,23 @@ published specification, the plugin can be tested without a GitHub organization 
 ```shell
 make emulator-conformance                 # does the emulator answer as GitHub's specification says?
 go -C integration test -count=1 ./...     # the plugin against the emulator
-e2e/check.sh collect                      # does the plugin read everything, to the last page of every list?
+e2e/check.sh collect "$(mktemp -d)"        # does the plugin read everything, to the last page of every list?
 ```
 
 The integration tests build the plugin themselves. Go does not see that they depend on it, so without `-count=1` it can show
 an old result.
 
-`e2e/scenarios/` has a state of GitHub for each outcome of the policies in
+The scenarios on which each policy has to pass and fail are with the policies, in `scenarios/` of
 [plugin-dependabot-policies](https://github.com/compliance-framework/plugin-dependabot-policies) and
-[plugin-dependabot-granular-policies](https://github.com/compliance-framework/plugin-dependabot-granular-policies). With a
-checkout of such a repo, the CCF agent, and `harness` and `harness-policy` of a
-[release](https://github.com/compliance-framework/ccf-plugin-harness/releases) in `PATH`:
+[plugin-dependabot-granular-policies](https://github.com/compliance-framework/plugin-dependabot-granular-policies). The CI job
+`ci / policies` runs this plugin and this emulator with them. To do the same with a checkout of such a repo beside this one:
 
 ```shell
-e2e/check.sh policies bundled ../plugin-dependabot-policies
-e2e/check.sh policies granular ../plugin-dependabot-granular-policies
+go -C emulator tool harness policy test --repo "$PWD/../plugin-dependabot-policies" --plugin "$PWD"
 ```
 
-A new or changed policy there needs its scenarios and its entry in `checks.json` added or changed here.
+When a change here has to change what a policy says, open the pull request here first. Then name its commit in
+`scenarios/plugin.yaml` of the policies' pull request, and merge that one before this one.
 
 ## Integration testing against GitHub
 

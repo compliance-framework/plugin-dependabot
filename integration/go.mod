@@ -10,7 +10,7 @@ replace github.com/compliance-framework/plugin-dependabot/emulator => ../emulato
 
 require (
 	github.com/compliance-framework/agent v0.10.0
-	github.com/compliance-framework/ccf-plugin-harness v0.1.0
+	github.com/compliance-framework/ccf-plugin-harness v0.3.0
 	github.com/compliance-framework/plugin-dependabot/emulator v0.0.0-00010101000000-000000000000
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/go-plugin v1.8.0

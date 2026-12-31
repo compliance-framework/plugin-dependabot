@@ -1,62 +1,45 @@
 #!/usr/bin/env bash
-# Runs the plugin of this checkout against its emulator, behind the CCF plugin harness:
+# Runs the plugin of this checkout against the emulator in emulator/, and has the CCF plugin harness judge its calls.
 #
-#   e2e/check.sh collect                    does the plugin read everything, to the last page of every list?
-#   e2e/check.sh policies RUN REPO-FOLDER   do the policies of a repo say what e2e/scenarios/<repo>/ expects?
+#   e2e/check.sh collect OUT
+#       collects everything once. Fails when a call breaks GitHub's specification, when an operation of the emulator's
+#       scope is never read, or when a list is not read to its end.
 #
-# RUN is a configuration of e2e/plugin.yaml. REPO-FOLDER is a checkout of a policy repo, and its folder has the repo's name.
-# "policies" needs harness and harness-policy of one release in PATH, and the CCF agent. OUT is the folder for the
-# reports, which must not have those of another run.
+# OUT is a folder for the reports. It must not have those of another run.
 set -euo pipefail
 
-mode="${1:?collect or policies}"
-root="$(cd "$(dirname "$0")/.." && pwd)"
-work="$(mktemp -d)"
-out="${OUT:-$work/reports}"
-emulator=""
+if [ $# -ne 2 ] || [ "$1" != collect ]; then
+  sed -n '4,8s/^# \{0,1\}//p' "$0" >&2
+  exit 2
+fi
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
+cd "$(dirname "$0")/.."
+
+work=$(mktemp -d)
+emulator=
+# shellcheck disable=SC2329 # the trap calls it
 finish() {
-  if [ -n "$emulator" ]; then
-    kill "$emulator" 2>/dev/null || true
-    wait "$emulator" 2>/dev/null || true
-  fi
+  if [ -n "$emulator" ]; then kill "$emulator" 2>/dev/null || true; fi
   rm -rf "$work"
 }
 trap finish EXIT
+go build -C emulator -o "$work/emulator" ./cmd
+go build -o "$work/plugin" . # the test builds the plugin where go can't download modules
 
-# start NAME starts the emulator with a scenario, on a free port that it chooses, and sets "address".
-start() {
-  go build -C "$root/emulator" -o "$work/emulator" ./cmd
-  "$work/emulator" --listen 127.0.0.1:0 --creds-out "$work/creds.json" --scenario "$1" 2> "$work/emulator.log" &
-  emulator=$!
-  address=""
-  for _ in $(seq 100); do
-    address="$(sed -n 's/^emulator: serves .* on \(http:[^,]*\),.*/\1/p' "$work/emulator.log")"
-    if [ -n "$address" ]; then return; fi
-    sleep 0.1
-  done
-  cat "$work/emulator.log" >&2
+# Every list has a second page in the scenario many, so a plugin that does not ask for it is found.
+"$work/emulator" --scenario many --listen 127.0.0.1:0 --creds-out "$work/creds.json" >"$work/log" 2>&1 &
+emulator=$!
+url=
+for _ in $(seq 100); do
+  url=$(grep -oE 'http://127\.0\.0\.1:[0-9]+' "$work/log" | head -n 1 || true)
+  if [ -n "$url" ] && [ -s "$work/creds.json" ]; then break; fi
+  sleep 0.1
+done
+if [ -z "$url" ] || [ ! -s "$work/creds.json" ]; then
+  echo "the emulator did not start:" >&2
+  cat "$work/log" >&2
   exit 3
-}
-
-case "$mode" in
-collect)
-  go -C "$root" mod download # the harness runs the tests without the network
-  start many
-  go -C "$root/emulator" tool harness run --contract "$root/emulator" --upstream "$address" --creds "$work/creds.json" \
-    --coverage read --out "$out" -- go -C "$root/integration" test -count=1 ./collect
-  ;;
-policies)
-  run="${2:?a run of e2e/plugin.yaml}"
-  policies="$(cd "${3:?the folder of a policy repo}" && pwd)"
-  scenarios="$root/e2e/scenarios/$(basename "$policies")"
-  go build -C "$root" -o "$work/plugin" .
-  start baseline
-  harness policy check --contract "$root/emulator" --upstream "$address" --creds "$work/creds.json" \
-    --checks "$scenarios/checks.json" --agent "${AGENT:-$(command -v agent)}" --plugin "$work/plugin" \
-    --policies "$policies/policies" --config "$root/e2e/plugin.yaml" --run "$run" --out "$out" "$scenarios"/*/*.yaml
-  ;;
-*)
-  echo "collect or policies, not $mode" >&2
-  exit 2
-  ;;
-esac
+fi
+go -C emulator tool harness run --contract . --upstream "$url" --creds "$work/creds.json" --coverage read \
+  --out "$out" -- go -C ../integration test -count=1 -v ./collect

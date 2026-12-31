@@ -529,7 +529,7 @@ func advanceDependabotAlertsPage(opts *github.ListAlertsOptions, resp *github.Re
 	}
 
 	if resp.Cursor != "" {
-		opts.ListCursorOptions.Cursor = resp.Cursor
+		opts.Cursor = resp.Cursor
 		opts.ListCursorOptions.Page = ""
 		opts.ListOptions.Page = 0
 		return true
@@ -537,7 +537,7 @@ func advanceDependabotAlertsPage(opts *github.ListAlertsOptions, resp *github.Re
 
 	if resp.NextPageToken != "" {
 		opts.ListCursorOptions.Page = resp.NextPageToken
-		opts.ListCursorOptions.Cursor = ""
+		opts.Cursor = ""
 		opts.ListOptions.Page = 0
 		return true
 	}
@@ -545,7 +545,7 @@ func advanceDependabotAlertsPage(opts *github.ListAlertsOptions, resp *github.Re
 	if resp.NextPage != 0 {
 		opts.ListOptions.Page = resp.NextPage
 		opts.ListCursorOptions.Page = ""
-		opts.ListCursorOptions.Cursor = ""
+		opts.Cursor = ""
 		return true
 	}
 
@@ -576,7 +576,6 @@ func (l *DependabotPlugin) FetchRepositories(ctx context.Context) (<-chan *githu
 			if err != nil {
 				l.logger.Error("Failed while fetching repositories from Github API", "error", err)
 				errs <- err
-				done = true
 				break
 			}
 			for _, repo := range repos {
@@ -611,7 +610,6 @@ func (l *DependabotPlugin) FetchRepositories(ctx context.Context) (<-chan *githu
 			}
 			page++
 			if len(repos) == 0 {
-				done = true
 				break
 			}
 		}

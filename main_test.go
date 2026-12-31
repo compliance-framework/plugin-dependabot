@@ -299,7 +299,7 @@ func (s *DependabotPluginSuite) TestDependabotAlertLink_UsesHTMLURL() {
 
 func (s *DependabotPluginSuite) TestDependabotAlertLink_BuildsNumberFallback() {
 	alert := s.newDetailedAlert("CVE-2026-0002", "GHSA-456", "high", "requests", "pip", nil)
-	alert.Number = github.Ptr(42)
+	alert.Number = new(42)
 
 	link := dependabotAlertLink(s.newRepo(), alert)
 
@@ -375,7 +375,7 @@ func (s *DependabotPluginSuite) TestAdvanceDependabotAlertsPage_UsesCursor() {
 	hasNext := advanceDependabotAlertsPage(opts, &github.Response{Cursor: "cursor-2"})
 
 	require.True(s.T(), hasNext)
-	assert.Equal(s.T(), "cursor-2", opts.ListCursorOptions.Cursor)
+	assert.Equal(s.T(), "cursor-2", opts.Cursor)
 	assert.Empty(s.T(), opts.ListCursorOptions.Page)
 	assert.Zero(s.T(), opts.ListOptions.Page)
 }
@@ -391,7 +391,7 @@ func (s *DependabotPluginSuite) TestAdvanceDependabotAlertsPage_UsesNextPageToke
 
 	require.True(s.T(), hasNext)
 	assert.Equal(s.T(), "page-token-2", opts.ListCursorOptions.Page)
-	assert.Empty(s.T(), opts.ListCursorOptions.Cursor)
+	assert.Empty(s.T(), opts.Cursor)
 	assert.Zero(s.T(), opts.ListOptions.Page)
 }
 
@@ -408,7 +408,7 @@ func (s *DependabotPluginSuite) TestAdvanceDependabotAlertsPage_UsesNextPageNumb
 	require.True(s.T(), hasNext)
 	assert.Equal(s.T(), 2, opts.ListOptions.Page)
 	assert.Empty(s.T(), opts.ListCursorOptions.Page)
-	assert.Empty(s.T(), opts.ListCursorOptions.Cursor)
+	assert.Empty(s.T(), opts.Cursor)
 }
 
 func (s *DependabotPluginSuite) TestAdvanceDependabotAlertsPage_StopsWithoutPaginationMetadata() {
