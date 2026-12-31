@@ -71,7 +71,7 @@ type DependabotData struct {
 	// omitempty omits nil, but emits empty or non-empty slices.
 	SecurityTeamMembers *[]*github.User `json:"security_team_members,omitempty"`
 	// SecurityUpdates is left out when GitHub did not let the plugin read it, so that policies don't take that for off.
-	SecurityUpdates *SecurityUpdates `json:"security_updates,omitempty"`
+	SecurityUpdates *SecurityUpdates `json:"dependabot_security_updates,omitempty"`
 }
 
 // SecurityUpdates says whether Dependabot opens pull requests that fix the alerts of a repository.
@@ -296,6 +296,8 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 	read := 0
 	// The repositories that GitHub does not let the plugin read, each with the reason
 	var refused []error
+	// What is missing from the evidence of repositories that were read
+	var incomplete []error
 
 	for !done {
 		select {
@@ -351,6 +353,7 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 				securityUpdates, err := l.FetchSecurityUpdates(ctx, repo)
 				if err != nil {
 					l.logger.Warn("Going on without the state of the security updates", "repo", repo.GetFullName(), "error", err)
+					incomplete = append(incomplete, fmt.Errorf("failed to read whether security updates are enabled in %s: %w", repo.GetFullName(), err))
 				}
 				data := &DependabotData{Alerts: alerts, SecurityUpdates: securityUpdates}
 				if securityTeamMembers != nil {
@@ -374,8 +377,12 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 
 	// A policy that skips sends no evidence, so without this error nobody would see why.
 	if teamRefused != nil {
-		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, teamRefused
+		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, errors.Join(append(incomplete, teamRefused)...)
 	}
+	if len(incomplete) > 0 {
+		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, errors.Join(incomplete...)
+	}
+
 	return &proto.EvalResponse{
 		Status: proto.ExecutionStatus_SUCCESS,
 	}, nil
