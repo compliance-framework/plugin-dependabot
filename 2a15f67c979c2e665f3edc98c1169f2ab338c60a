@@ -1,0 +1,2 @@
+lisa-selfreview:
+- The plugin sends dependabot_security_updates, and the policy reads security_updates. Planted on purpose, so not fixed.
