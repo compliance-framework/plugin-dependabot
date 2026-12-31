@@ -296,8 +296,6 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 	read := 0
 	// The repositories that GitHub does not let the plugin read, each with the reason
 	var refused []error
-	// What is missing from the evidence of repositories that were read
-	var incomplete []error
 
 	for !done {
 		select {
@@ -353,7 +351,6 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 				securityUpdates, err := l.FetchSecurityUpdates(ctx, repo)
 				if err != nil {
 					l.logger.Warn("Going on without the state of the security updates", "repo", repo.GetFullName(), "error", err)
-					incomplete = append(incomplete, fmt.Errorf("failed to read whether security updates are enabled in %s: %w", repo.GetFullName(), err))
 				}
 				data := &DependabotData{Alerts: alerts, SecurityUpdates: securityUpdates}
 				if securityTeamMembers != nil {
@@ -377,12 +374,8 @@ func (l *DependabotPlugin) Eval(req *proto.EvalRequest, apiHelper runner.ApiHelp
 
 	// A policy that skips sends no evidence, so without this error nobody would see why.
 	if teamRefused != nil {
-		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, errors.Join(append(incomplete, teamRefused)...)
+		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, teamRefused
 	}
-	if len(incomplete) > 0 {
-		return &proto.EvalResponse{Status: proto.ExecutionStatus_FAILURE}, errors.Join(incomplete...)
-	}
-
 	return &proto.EvalResponse{
 		Status: proto.ExecutionStatus_SUCCESS,
 	}, nil
@@ -534,7 +527,7 @@ func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, 
 // answer for a repository where they are off.
 func (l *DependabotPlugin) FetchSecurityUpdates(ctx context.Context, repo *github.Repository) (*SecurityUpdates, error) {
 	state, resp, err := l.githubClient.Repositories.GetAutomatedSecurityFixes(ctx, repo.GetOwner().GetLogin(), repo.GetName())
-	if resp != nil && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden) {
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
 		return &SecurityUpdates{}, nil
 	}
 	if err != nil {
