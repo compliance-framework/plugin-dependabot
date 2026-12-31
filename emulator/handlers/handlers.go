@@ -83,14 +83,18 @@ func checkAlertsEnabled(r *kit.Request) (*kit.Response, error) {
 
 // checkSecurityUpdates answers 404 for a repository where they are off, as GitHub documents.
 func checkSecurityUpdates(r *kit.Request) (*kit.Response, error) {
-	_, _, err := repository(r)
+	_, key, err := repository(r)
 	if err != nil {
 		return nil, err
 	}
 	if !r.Actor.Can("administration", "read") {
 		return nil, kit.Forbidden()
 	}
-	return kit.JSON(http.StatusOK, kit.Object{"enabled": true, "paused": false}), nil
+	state, ok := r.Store.Get("security_updates", key+"/state")
+	if !ok {
+		return nil, kit.NotFound()
+	}
+	return kit.JSON(http.StatusOK, r.Store.Public("security_updates", state)), nil
 }
 
 func listAlerts(r *kit.Request) (*kit.Response, error) {

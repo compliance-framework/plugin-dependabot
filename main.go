@@ -521,9 +521,7 @@ func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, 
 		if len(allAlerts) > limit || (more && len(allAlerts) == limit) {
 			allAlerts, cut = allAlerts[:limit], true
 		}
-		if cut || !more {
-			break
-		}
+		break
 	}
 
 	l.logger.Debug("Fetched repository dependabot alerts from GitHub API", "repo", repo.GetFullName(), "state", stateFilter, "count", len(allAlerts), "cut", cut)
