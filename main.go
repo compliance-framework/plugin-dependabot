@@ -13,7 +13,7 @@ import (
 	policyManager "github.com/compliance-framework/agent/policy-manager"
 	"github.com/compliance-framework/agent/runner"
 	"github.com/compliance-framework/agent/runner/proto"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/hashicorp/go-hclog"
 	goplugin "github.com/hashicorp/go-plugin"
 	"github.com/mitchellh/mapstructure"
@@ -215,7 +215,7 @@ func (l *DependabotPlugin) Configure(req *proto.ConfigureRequest) (*proto.Config
 	}
 	var opts []github.ClientOptionsFunc
 	if httpClient != nil {
-		opts = append(opts, github.WithHTTPClient(httpClient))
+		opts = append(opts, github.WithTransport(httpClient.Transport))
 	}
 	if baseURL != "" {
 		opts = append(opts, github.WithURLs(&baseURL, nil))

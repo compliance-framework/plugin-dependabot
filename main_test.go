@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/compliance-framework/agent/runner/proto"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -345,7 +345,7 @@ func (s *DependabotPluginSuite) TestFetchRepositoryDependabotAlerts_UsesSingleCo
 	plugin := s.newPlugin(OperationalModeBundled)
 	var err error
 	plugin.githubClient, err = github.NewClient(
-		github.WithHTTPClient(server.Client()),
+		github.WithTransport(server.Client().Transport),
 		github.WithURLs(&baseURL, &baseURL),
 	)
 	require.NoError(s.T(), err)
