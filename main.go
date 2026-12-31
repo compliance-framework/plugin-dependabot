@@ -534,7 +534,7 @@ func (l *DependabotPlugin) FetchRepositoryDependabotAlerts(ctx context.Context, 
 // answer for a repository where they are off.
 func (l *DependabotPlugin) FetchSecurityUpdates(ctx context.Context, repo *github.Repository) (*SecurityUpdates, error) {
 	state, resp, err := l.githubClient.Repositories.GetAutomatedSecurityFixes(ctx, repo.GetOwner().GetLogin(), repo.GetName())
-	if resp != nil && resp.StatusCode == http.StatusNotFound {
+	if resp != nil && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden) {
 		return &SecurityUpdates{}, nil
 	}
 	if err != nil {

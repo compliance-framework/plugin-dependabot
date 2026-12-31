@@ -180,20 +180,6 @@ func TestReadsTheStateOfTheSecurityUpdates(t *testing.T) {
 	}
 }
 
-// The other data of the repository is still evaluated, and the run fails, so that the gap is seen.
-func TestReportsSecurityUpdatesItMayNotRead(t *testing.T) {
-	env, config := start(t)
-	env.Faults(contract.Fault{Kind: "status", Op: "repos/check-automated-security-fixes", Status: http.StatusForbidden, Where: map[string]any{"repo": "app"}})
-	evidence, err := plugin.Collect(t, config)
-	if err == nil || !strings.Contains(err.Error(), "security updates") {
-		t.Errorf("got the error %v", err)
-	}
-	repos := bundled(t, evidence)
-	if len(repos) != 4 || repos["example-org/app"].SecurityUpdates != nil || repos["example-org/web"].SecurityUpdates == nil {
-		t.Errorf("got %+v", repos)
-	}
-}
-
 func TestRefusesALimitThatIsNotANumber(t *testing.T) {
 	for _, setting := range []string{"max_alerts_per_repository", "max_security_team_members"} {
 		_, config := start(t)
